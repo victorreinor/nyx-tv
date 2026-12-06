@@ -66,6 +66,13 @@ export const en: Record<MessageKey, string> = {
   'player.nextEpisode': 'Next episode in {n}s',
   'player.chHint': 'CH ▲▼ change channel · OK: channel list · yellow: options',
   'player.vodHint': '◀ ▶ rewind/forward · OK pauses · yellow: options',
+  'player.episodeHint': '◀ ▶ rewind/forward · OK pauses · ▼ episodes · yellow: options',
+  'player.episodes': 'Episodes',
+  'player.episodesHint': '◀ ▶ choose · OK watch · CH ▲▼ season · ▲ close',
+  'player.epAll': 'All',
+  'player.epPrev': 'Previous',
+  'player.epNext': 'Next',
+  'player.nowPlaying': 'Watching',
   'player.unstable': 'unstable',
   'player.economy': 'data saver',
 

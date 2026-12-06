@@ -65,6 +65,13 @@ export const ptBR = {
   'player.nextEpisode': 'Próximo episódio em {n}s',
   'player.chHint': 'CH ▲▼ troca de canal · OK: lista de canais · amarelo: opções',
   'player.vodHint': '◀ ▶ volta/avança · OK pausa · amarelo: opções',
+  'player.episodeHint': '◀ ▶ volta/avança · OK pausa · ▼ episódios · amarelo: opções',
+  'player.episodes': 'Episódios',
+  'player.episodesHint': '◀ ▶ escolhe · OK assiste · CH ▲▼ temporada · ▲ fecha',
+  'player.epAll': 'Todos',
+  'player.epPrev': 'Anterior',
+  'player.epNext': 'Próximo',
+  'player.nowPlaying': 'Assistindo',
   'player.unstable': 'instável',
   'player.economy': 'econômico',
 

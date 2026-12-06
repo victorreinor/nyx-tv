@@ -19,6 +19,8 @@ export interface RailProps<T> {
   /** Perto do fim: hora de buscar a próxima página. */
   onEnd?: () => void;
   autofocus?: boolean;
+  /** Item focado ao abrir (fica o segundo da fileira, com o anterior à vista). */
+  initial?: number;
   handle?: (h: ListHandle) => void;
   class?: string;
 }
@@ -32,11 +34,12 @@ export function Rail<T>(props: RailProps<T>) {
     axis: 'row',
     count: () => props.items().length,
     autofocus: props.autofocus,
+    initial: props.initial,
     onSelect: (i) => props.onSelect && props.onSelect(props.items()[i], i),
     onKey: (k, i) => (props.onKey ? props.onKey(k, props.items()[i], i) : false),
   });
   if (props.handle) props.handle(list);
-  const [first, setFirst] = createSignal(0);
+  const [first, setFirst] = createSignal(Math.max(0, (props.initial || 0) - 1));
 
   createEffect(() => {
     const i = list.index();

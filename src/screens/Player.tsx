@@ -1,9 +1,9 @@
 // Player em tela cheia: canal ao vivo (qualidade automática) ou filme/episódio (progresso salvo).
 import { createEffect, createMemo, createResource, createSignal, on, onCleanup, onMount, Show } from 'solid-js';
 import { call } from '../data/client';
-import type { ChannelRow, Episode, PlaySource, Quality } from '../data/types';
-import { FocusZone, pushKeyHandler, trapCount } from '../app/focus';
-import { fmtClock, fmtTime, type MessageKey, t } from '../app/i18n';
+import type { CardItem, ChannelRow, Episode, PlaySource, Quality } from '../data/types';
+import { FocusZone, type ListHandle, pushKeyHandler, trapCount } from '../app/focus';
+import { fmtClock, fmtDuration, fmtTime, type MessageKey, t } from '../app/i18n';
 import type { KeyName } from '../app/keys';
 import { back, type Media, replace } from '../app/router';
 import { setSetting, settings } from '../app/settings';
@@ -12,9 +12,12 @@ import { setLastChannel, toast, toggleFav } from '../app/state';
 import { checkHealth, healthLine } from '../app/health';
 import type { HealthReport } from '../data/types';
 import { episodeName } from '../data/normalize';
+import { isStarted, WATCHED } from '../data/user';
 import { type Aspect, ASPECTS, FULL, player, type Tracks } from '../player/engine';
 import { SLEEP_OPTIONS, setSleepTimer, sleepAt, sleepChoice } from '../player/sleep';
 import { VGrid } from '../ui/VGrid';
+import { Rail } from '../ui/Rail';
+import { EPISODE, WideCard } from '../ui/cards';
 import {
   type Learned,
   liveLearned,
@@ -137,6 +140,12 @@ export function Player(props: { media: Media }) {
   let lastSeekKeyAt = 0;
   let vodOpenedAt = 0;
   let vodRetries = 0;
+  /** Fileira de episódios (▼): aberta, item focado e o andamento de cada episódio lido ao abrir. */
+  const [epsOpen, setEpsOpen] = createSignal(false);
+  const [epsFocus, setEpsFocus] = createSignal(0);
+  const [epsProgress, setEpsProgress] = createSignal(new Map<string, { position: number; duration: number }>());
+  /** Já pediu outro episódio: ignora novos pedidos até a tela trocar. */
+  let switching = false;
   let zapTarget: string | null = null;
   let zapTimer: ReturnType<typeof setTimeout> | undefined;
   let zapChain: Promise<void> = Promise.resolve();
@@ -412,6 +421,7 @@ export function Player(props: { media: Media }) {
     if (m.kind === 'live') return fallback('stall');
     setPos(dur());
     saveProgress(true);
+    setEpsOpen(false);
     if (m.kind === 'episode' && m.episodes[epIndex() + 1]) {
       setNextIn(NEXT_EPISODE_S);
       nextTimer = setInterval(() => {
@@ -427,9 +437,58 @@ export function Player(props: { media: Media }) {
     clearInterval(nextTimer);
     setNextIn(0);
     if (m.kind !== 'episode') return;
-    const i = epIndex() + 1;
-    if (!m.episodes[i]) return back();
-    replace({ name: 'player', media: { ...m, index: i, position: 0 } });
+    if (!m.episodes[epIndex() + 1]) return back();
+    void playEpisodeAt(epIndex() + 1);
+  }
+
+  /** Abre outro episódio da série: continua de onde parou, ou do começo se não começou ou já viu. */
+  async function playEpisodeAt(i: number) {
+    if (m.kind !== 'episode' || !m.episodes[i] || switching) return;
+    switching = true;
+    const id = m.episodes[i].id;
+    const list = await call('seriesProgress', m.seriesId).catch(() => []);
+    if (disposed) return;
+    const p = list.find((x) => x.id === id);
+    const position = p && p.duration && isStarted(p) && p.position / p.duration < WATCHED ? p.position : 0;
+    replace({ name: 'player', media: { ...m, index: i, position } });
+  }
+
+  /** ▼: fileira com todos os episódios, focada no atual. O vídeo segue tocando atrás. */
+  async function openEpisodes() {
+    if (m.kind !== 'episode' || epsOpen()) return;
+    const list = await call('seriesProgress', m.seriesId).catch(() => []);
+    if (disposed) return;
+    const map = new Map<string, { position: number; duration: number }>();
+    list.forEach((p) => map.set(p.id, { position: p.position, duration: p.duration }));
+    // o atual pelo tempo da tela (o gravado pode ter até 5 s de atraso)
+    const cur = episode();
+    if (cur && dur()) map.set(cur.id, { position: pos() / 1000, duration: dur() / 1000 });
+    setEpsProgress(map);
+    setEpsFocus(epIndex());
+    setOverlay(false);
+    setEpsOpen(true);
+  }
+
+  function pickEpisode(i: number) {
+    if (i === epIndex()) return setEpsOpen(false);
+    void playEpisodeAt(i);
+  }
+
+  /** CH▲▼ na fileira: primeiro episódio da temporada seguinte (▲) ou anterior (▼). */
+  function seasonJump(step: 1 | -1, from: number): number {
+    if (m.kind !== 'episode') return -1;
+    const eps = m.episodes;
+    const s = eps[from] ? eps[from].season : 0;
+    if (step > 0) {
+      for (let i = from + 1; i < eps.length; i++) if (eps[i].season !== s) return i;
+      return -1;
+    }
+    let i = from;
+    while (i > 0 && eps[i - 1].season === s) i--; // começo da temporada atual
+    if (i === 0) return -1;
+    const prev = eps[i - 1].season;
+    while (i > 0 && eps[i - 1].season === prev) i--;
+    return i;
   }
 
   /**
@@ -522,6 +581,10 @@ export function Player(props: { media: Media }) {
     }
     if (k === 'enter' && showNextCta()) {
       playNextEpisode();
+      return true;
+    }
+    if (k === 'down' && m.kind === 'episode') {
+      void openEpisodes();
       return true;
     }
     showOverlay();
@@ -698,20 +761,64 @@ export function Player(props: { media: Media }) {
   const seekDelta = () => (seekTarget() !== null ? (seekTarget()! - pos()) / 1000 : 0);
   // nome do episódio: o provedor costuma mandar só "Série S03E05"; aí vale o do TMDB (cache do worker)
   const seriesId = m.kind === 'episode' ? m.seriesId : 0;
-  const [tmdbEpName] = createResource(episode, async (ep) => {
+  let tmdbTv: Promise<number | null> | null = null;
+  /** Episódios de uma temporada no TMDB (nome e imagem); vazio sem TMDB. O worker guarda em cache. */
+  const tmdbSeason = async (season: number) => {
     try {
-      const tv = await call('tmdbSeriesView', seriesId);
-      const eps = tv ? await call('tmdbSeasonView', tv.id, ep.season) : null;
-      const x = (eps || []).find((e) => e.episode === ep.episode);
-      return x ? x.name : '';
+      if (!tmdbTv) tmdbTv = call('tmdbSeriesView', seriesId).then((tv) => (tv ? tv.id : null));
+      const id = await tmdbTv;
+      return (id !== null && (await call('tmdbSeasonView', id, season))) || [];
     } catch {
-      return ''; // o TMDB só complementa
+      return []; // o TMDB só complementa
     }
+  };
+  const [tmdbEpName] = createResource(episode, async (ep) => {
+    const x = (await tmdbSeason(ep.season)).find((e) => e.episode === ep.episode);
+    return x ? x.name : '';
   });
   const epName = () => {
     const ep = episode();
     return ep ? episodeName(ep.title, tmdbEpName.latest) : '';
   };
+  /** Temporada do episódio focado na fileira (texto, para a temporada 0 também buscar). */
+  const epsSeason = () => {
+    const e = epsOpen() && m.kind === 'episode' ? m.episodes[epsFocus()] : undefined;
+    return e ? String(e.season) : null;
+  };
+  const [epsTmdb] = createResource(epsSeason, async (s) => ({ season: Number(s), eps: await tmdbSeason(Number(s)) }));
+  const epCards = createMemo<CardItem[]>(() => {
+    if (!epsOpen() || m.kind !== 'episode') return [];
+    const prog = epsProgress();
+    const tm = epsTmdb.latest;
+    return m.episodes.map((e) => {
+      const p = prog.get(e.id);
+      const extra = tm && tm.season === e.season ? tm.eps.find((x) => x.episode === e.episode) : undefined;
+      const name = episodeName(e.title, extra && extra.name);
+      const pct = p && p.duration ? p.position / p.duration : 0;
+      const watched = pct >= WATCHED;
+      const started = !!p && isStarted(p);
+      return {
+        kind: 'series',
+        id: e.id,
+        title: `E${e.episode} · ${name || t('detail.episode', { n: e.episode })}`,
+        image: e.image || (extra && extra.still) || m.image,
+        sub: watched ? t('detail.watched') : started ? t('common.left', { t: fmtDuration(p!.duration - p!.position) }) : e.duration ? fmtDuration(e.duration) : '',
+        progress: started ? pct : undefined,
+      };
+    });
+  });
+  /** Painel amarelo: episódio anterior/seguinte e a fileira completa. */
+  const episodeActions = createMemo<OptionItem[]>(() => {
+    if (m.kind !== 'episode') return [];
+    const se = (e: Episode) => t('common.seasonEp', { s: e.season, e: e.episode });
+    const prev = m.episodes[epIndex() - 1];
+    const next = m.episodes[epIndex() + 1];
+    const out: OptionItem[] = [];
+    if (prev) out.push({ id: 'prev', label: t('player.epPrev'), hint: se(prev) });
+    if (next) out.push({ id: 'next', label: t('player.epNext'), hint: se(next) });
+    out.push({ id: 'all', label: t('player.epAll'), hint: '▼' });
+    return out;
+  });
   const vodTitle = () => (m.kind === 'movie' ? m.title : m.kind === 'episode' ? epName() || m.seriesTitle : '');
   const vodSub = () => {
     const ep = episode();
@@ -762,7 +869,7 @@ export function Player(props: { media: Media }) {
           </div>
         </div>
       </Show>
-      <Show when={seekTarget() === null && status() !== 'error' && (status() === 'loading' || status() === 'buffering' || landing() !== null)}>
+      <Show when={seekTarget() === null && !epsOpen() && status() !== 'error' && (status() === 'loading' || status() === 'buffering' || landing() !== null)}>
         <div class="player__center stack g16" style={{ 'justify-items': 'center' }}>
           <Spinner size={72} />
           <div class="player__wait stack g8">
@@ -777,7 +884,7 @@ export function Player(props: { media: Media }) {
           </div>
         </div>
       </Show>
-      <Show when={status() === 'error'}>
+      <Show when={status() === 'error' && !epsOpen()}>
         <div class="player__center">
           <div class="player__error stack g16">
             <Icon name="alert" size={56} color="var(--warn)" />
@@ -796,7 +903,7 @@ export function Player(props: { media: Media }) {
         </div>
       </Show>
 
-      <div class="player__overlay" classList={{ 'is-hidden': (!overlay() && !panel() && nextIn() === 0) || !!guide() }}>
+      <div class="player__overlay" classList={{ 'is-hidden': (!overlay() && !panel() && nextIn() === 0) || !!guide() || epsOpen() }}>
         <div class="player__scrim" />
         <Show when={m.kind === 'live'}>
           <header class="player__top row g20">
@@ -848,12 +955,12 @@ export function Player(props: { media: Media }) {
               <ProgressBar value={dur() ? shownPos() / dur() : 0} height={8} />
               <span>{fmtClock(dur() / 1000)}</span>
             </div>
-            <span class="c-3">{t('player.vodHint')}</span>
+            <span class="c-3">{m.kind === 'episode' ? t('player.episodeHint') : t('player.vodHint')}</span>
           </section>
         </Show>
       </div>
 
-      <Show when={showNextCta()}>
+      <Show when={showNextCta() && !epsOpen()}>
         <div class="player__next-btn btn btn--primary is-focused">
           <span>{t('player.nextEpisodeBtn')}</span>
           <Icon name="next" size={26} />
@@ -896,12 +1003,43 @@ export function Player(props: { media: Media }) {
         </FocusZone>
       </Show>
 
+      <Show when={epsOpen()}>
+        <FocusZone axis="col" trap onKey={(k) => (k === 'back' || k === 'up' ? (setEpsOpen(false), true) : false)} class="player__eps">
+          <div class="row g20 player__eps-head">
+            <h2 class="t-section">{t('common.season', { n: epsSeason() || '' })}</h2>
+            <span class="c-3 player__hint">{t('player.episodesHint')}</span>
+          </div>
+          <EpisodeRail
+            items={epCards}
+            initial={epIndex()}
+            playing={epIndex()}
+            onFocus={setEpsFocus}
+            onSelect={pickEpisode}
+            seasonJump={seasonJump}
+          />
+        </FocusZone>
+      </Show>
+
       <Show when={panel()}>
         <FocusZone axis="col" trap onKey={(k) => (k === 'back' || k === 'yellow' ? (setPanel(false), true) : false)} class="player__panel stack g12">
           <div class="row g12">
             <span class="colorkey colorkey--yellow" />
             <h2 class="t-section">{t('player.options')}</h2>
           </div>
+          <Show when={m.kind === 'episode'}>
+            <span class="t-micro c-3 player__panel-label">{t('player.episodes')}</span>
+            <OptionList
+              axis="row"
+              class="player__sleep"
+              items={episodeActions}
+              handle={(h) => h.setIndex(Math.max(0, episodeActions().findIndex((o) => o.id === 'next')))}
+              onSelect={(id) => {
+                setPanel(false);
+                if (id === 'all') void openEpisodes();
+                else void playEpisodeAt(epIndex() + (id === 'next' ? 1 : -1));
+              }}
+            />
+          </Show>
           <Show when={m.kind === 'live' && qualities().length > 1}>
             <span class="t-micro c-3 player__panel-label">{t('player.quality')}</span>
             <OptionList items={qualityOptions} selected={() => manual() || 'auto'} onSelect={(id) => chooseQuality(id as Quality | 'auto')} />
@@ -954,6 +1092,38 @@ export function Player(props: { media: Media }) {
         </FocusZone>
       </Show>
     </div>
+  );
+}
+
+/** Fileira de episódios do player. Componente próprio: o `useList` do Rail registra na zona da fileira. */
+function EpisodeRail(props: {
+  items: () => CardItem[];
+  initial: number;
+  playing: number;
+  onFocus: (i: number) => void;
+  onSelect: (i: number) => void;
+  seasonJump: (step: 1 | -1, from: number) => number;
+}) {
+  let handle: ListHandle | undefined;
+  return (
+    <Rail<CardItem>
+      items={props.items}
+      initial={props.initial}
+      itemWidth={EPISODE.w}
+      gap={EPISODE.gap}
+      height={EPISODE.h + 80}
+      visible={4}
+      handle={(h) => (handle = h)}
+      onFocusItem={(_, i) => props.onFocus(i)}
+      onSelect={(_, i) => props.onSelect(i)}
+      onKey={(k, _, i) => {
+        if (k !== 'chup' && k !== 'chdown') return false;
+        const to = props.seasonJump(k === 'chup' ? 1 : -1, i);
+        if (to !== -1 && handle) handle.setIndex(to);
+        return true;
+      }}
+      render={(c, f, i) => <WideCard item={c} focused={f} size={EPISODE} tag={i === props.playing ? t('player.nowPlaying') : undefined} />}
+    />
   );
 }
 

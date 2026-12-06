@@ -220,3 +220,7 @@ html.is-playing { background: transparent; }
 .tone-ok { color: var(--ok); }
 .tone-warn { color: var(--warn); }
 .tone-fail { color: var(--live-fg); }
+
+/* ---------- player: fileira de episódios (▼) ---------- */
+.player__eps { position: absolute; z-index: 5; left: 0; right: 0; bottom: 0; padding: 40px var(--safe-x) var(--safe-y); overflow: hidden; background: linear-gradient(to top, rgba(10, 10, 18, 0.96) 75%, rgba(10, 10, 18, 0)); }
+.player__eps-head { grid-template-columns: auto 1fr; align-items: baseline; margin-bottom: 20px; }
