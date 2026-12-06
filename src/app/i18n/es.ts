@@ -246,6 +246,7 @@ export const es: Record<MessageKey, string> = {
   'player.aspect.fill': 'Llenar',
   'player.aspect.hint': 'Llenar estira la imagen a toda la pantalla (también con el botón amarillo del reproductor)',
   'player.goingTo': 'Yendo a {t}…',
+  'player.seekHint': 'OK va a este punto · Volver cancela',
   'player.waitLoad': 'Espera a que cargue (Volver cancela)',
   'home.newEpisodes': 'Nuevos episodios',
   'card.newEpisode': 'Nuevo ep.',

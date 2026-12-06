@@ -295,38 +295,6 @@ export const player = {
     }
   },
 
-  /** Resolve quando o salto terminou (o vídeo ainda pode carregar depois disso). */
-  seek(ms: number): Promise<void> {
-    const target = Math.max(0, ms);
-    const av = avplay();
-    if (av) {
-      // seekTo antes de PLAYING/PAUSED/READY prende o AVPlay (e a TV) em arquivo lento
-      const state = safe(() => av.getState(), 'NONE');
-      if (state !== 'PLAYING' && state !== 'PAUSED' && state !== 'READY') return Promise.resolve();
-      return new Promise((resolve) => {
-        const end = begin();
-        const done = () => {
-          end();
-          resolve();
-        };
-        try {
-          av.seekTo(target, done, done);
-        } catch {
-          done();
-        }
-      });
-    }
-    if (!video) return Promise.resolve();
-    const v = video;
-    return new Promise((resolve) => {
-      v.onseeked = () => {
-        v.onseeked = null;
-        resolve();
-      };
-      v.currentTime = target / 1000;
-    });
-  },
-
   /** Faixas do stream atual (AVPlay). No navegador do Mac não há faixas. */
   tracks(): Tracks {
     const empty: Tracks = { audio: [], text: [], audioCurrent: -1, textCurrent: -1 };

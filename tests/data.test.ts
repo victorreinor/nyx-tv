@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { cleanPrograms, parseXmltv, parseXmltvDate, programsInRange } from '../src/data/epg';
 import { parseM3u, xtreamFromM3uUrl } from '../src/data/m3u';
-import { channelGroupKey, cleanChannelName, detectQuality, isAdultCategory, isExplicitTitle, markAdultByContent, searchKey, tmdbImage } from '../src/data/normalize';
+import { channelGroupKey, cleanChannelName, detectQuality, episodeName, isAdultCategory, isExplicitTitle, markAdultByContent, searchKey, tmdbImage } from '../src/data/normalize';
 import { compareBy, keysetPage, type SortSpec } from '../src/data/paging';
 import { rankMatches } from '../src/data/search';
 import { fingerprint, hashText } from '../src/data/store';
@@ -10,6 +10,14 @@ import { isStarted, UserStore } from '../src/data/user';
 import { groupChannels, mapCategories, mapMovies } from '../src/data/xtream';
 
 describe('normalize', () => {
+  test('nome do episódio: tira "Série S01E02" e usa o TMDB quando o do provedor é genérico', () => {
+    expect(episodeName('Os Simpsons S03E05', 'Bart, o Assassino')).toBe('Bart, o Assassino');
+    expect(episodeName('Os Simpsons S03E05')).toBe('');
+    expect(episodeName('Lost - S01E02 - Pilot (Part 2)', 'Piloto 2')).toBe('Pilot (Part 2)');
+    expect(episodeName('Capítulo 3', 'O Retorno')).toBe('O Retorno');
+    expect(episodeName('Capítulo 3')).toBe('');
+    expect(episodeName('', 'Nome')).toBe('Nome');
+  });
   test('detecta qualidade pelo último marcador', () => {
     expect(detectQuality('Record SP FHD')).toBe('FHD');
     expect(detectQuality('RECORD SP 4K')).toBe('4K');

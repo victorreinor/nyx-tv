@@ -2,7 +2,7 @@
 import { type JSX, Show } from 'solid-js';
 import { Img } from '../ui/primitives';
 
-export function DetailHero(props: { backdrop: string; eyebrow?: string; title: string; meta: string[]; plot?: string; children?: JSX.Element }) {
+export function DetailHero(props: { backdrop: string; eyebrow?: string; title: string; meta: string[]; plot?: string; plotLines?: boolean; children?: JSX.Element }) {
   return (
     <>
       <div class="detail__backdrop">
@@ -15,8 +15,11 @@ export function DetailHero(props: { backdrop: string; eyebrow?: string; title: s
         </Show>
         <h1 class="t-hero clamp-2">{props.title}</h1>
         <div class="row g12 t-caption c-2">{props.meta.filter(Boolean).join('  ·  ')}</div>
-        <Show when={props.plot}>
-          <p class="t-caption c-2 clamp-3 detail__plot">{props.plot}</p>
+        {/* plotLines: a sinopse troca (série/episódio) e sempre ocupa 3 linhas, para os botões não pularem */}
+        <Show when={props.plot || props.plotLines}>
+          <p class="t-caption c-2 clamp-3 detail__plot" classList={{ 'detail__plot--lines': !!props.plotLines }}>
+            {props.plot}
+          </p>
         </Show>
         {props.children}
       </section>

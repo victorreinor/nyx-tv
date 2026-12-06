@@ -1,16 +1,17 @@
 // Player em tela cheia: canal ao vivo (qualidade automática) ou filme/episódio (progresso salvo).
-import { createEffect, createMemo, createSignal, on, onCleanup, onMount, Show } from 'solid-js';
+import { createEffect, createMemo, createResource, createSignal, on, onCleanup, onMount, Show } from 'solid-js';
 import { call } from '../data/client';
 import type { ChannelRow, Episode, PlaySource, Quality } from '../data/types';
 import { FocusZone, pushKeyHandler, trapCount } from '../app/focus';
 import { fmtClock, fmtTime, type MessageKey, t } from '../app/i18n';
-import { keyName, type KeyName } from '../app/keys';
+import type { KeyName } from '../app/keys';
 import { back, type Media, replace } from '../app/router';
 import { setSetting, settings } from '../app/settings';
 import { saveProgress as storeProgress } from '../app/progress';
 import { setLastChannel, toast, toggleFav } from '../app/state';
 import { checkHealth, healthLine } from '../app/health';
 import type { HealthReport } from '../data/types';
+import { episodeName } from '../data/normalize';
 import { type Aspect, ASPECTS, FULL, player, type Tracks } from '../player/engine';
 import { SLEEP_OPTIONS, setSleepTimer, sleepAt, sleepChoice } from '../player/sleep';
 import { VGrid } from '../ui/VGrid';
@@ -39,7 +40,8 @@ const learned = new Map<string, Learned>();
 const SAVE_EVERY_MS = 5000;
 const OVERLAY_MS = 5000;
 const NEXT_EPISODE_S = 8;
-const SEEK_COMMIT_MS = 700;
+/** Seta apertada de novo antes disso = seta segurada (acelera os saltos). */
+const SEEK_REPEAT_MS = 350;
 /** Filme/episódio grande pode demorar para começar no AVPlay; canal ao vivo usa o StallMonitor. */
 const VOD_STARTUP_MS = 25000;
 /** CH▲▼ seguidos: só sintoniza quando para de apertar. */
@@ -125,7 +127,6 @@ export function Player(props: { media: Media }) {
   const epIndex = () => (m.kind === 'episode' ? m.index : 0);
   const episode = (): Episode | null => (m.kind === 'episode' ? m.episodes[epIndex()] || null : null);
   let lastSave = 0;
-  let seeking = false; // entre o salto e o vídeo voltar a andar
   /**
    * Filme/episódio: depois de abrir, saltar ou travar, só volta a "tocando" quando o tempo
    * andar ADVANCE_MS a partir do primeiro instante informado (resumeRef). Evita o pisca-pisca
@@ -133,6 +134,7 @@ export function Player(props: { media: Media }) {
    */
   let resumeRef: number | null = null;
   let seekSteps = 0; // segurar a seta acelera os saltos
+  let lastSeekKeyAt = 0;
   let vodOpenedAt = 0;
   let vodRetries = 0;
   let zapTarget: string | null = null;
@@ -145,7 +147,6 @@ export function Player(props: { media: Media }) {
   let disposed = false;
 
   let overlayTimer: ReturnType<typeof setTimeout> | undefined;
-  let seekTimer: ReturnType<typeof setTimeout> | undefined;
   let nextTimer: ReturnType<typeof setInterval> | undefined;
   let watchdog: ReturnType<typeof setInterval> | undefined;
 
@@ -431,43 +432,48 @@ export function Player(props: { media: Media }) {
     replace({ name: 'player', media: { ...m, index: i, position: 0 } });
   }
 
-  /** Acumula os saltos enquanto a seta é segurada; aplica quando solta (keyup) ou depois de 0,7 s parada. */
+  /**
+   * Modo de salto: as setas só movem o ponto escolhido (o vídeo segue tocando); OK vai, Voltar cancela.
+   * Segurar a seta acelera; apertar várias vezes com calma anda sempre `base` segundos.
+   */
   function seekBy(direction: 1 | -1, base: number) {
-    seekSteps++;
+    const now = Date.now();
+    seekSteps = now - lastSeekKeyAt < SEEK_REPEAT_MS ? seekSteps + 1 : 1;
+    lastSeekKeyAt = now;
     const step = seekSteps > 40 ? 120 : seekSteps > 20 ? 60 : seekSteps > 8 ? 30 : base;
     const from = seekTarget() !== null ? seekTarget()! : pos();
     const target = Math.max(0, Math.min(dur() ? dur() - 2000 : Infinity, from + direction * step * 1000));
     setSeekTarget(target);
-    clearTimeout(seekTimer);
-    seekTimer = setTimeout(commitSeek, SEEK_COMMIT_MS);
+  }
+
+  function cancelSeek() {
+    seekSteps = 0;
+    lastAdvanceAt = Date.now(); // o tempo não foi lido no modo de salto: não é travada
+
+    setSeekTarget(null);
+    showOverlay();
   }
 
   /**
-   * Aplica o salto: troca o quadradinho por "Indo para…" NA HORA, deixa a TV desenhar isso,
-   * e só então chama o AVPlay (o seekTo pode segurar a TV em arquivo 4K lento).
+   * Aplica o salto reabrindo o vídeo no ponto escolhido. O `seekTo` com o vídeo tocando segurava a TV
+   * por dezenas de segundos em alguns provedores (e às vezes terminava em erro); fechar e abrir de novo
+   * já no ponto não trava e libera a conexão antes de pedir a nova. Desenha o "Indo para…" antes.
    */
   function commitSeek() {
-    clearTimeout(seekTimer);
     const target = seekTarget();
     if (target === null) return;
     seekSteps = 0;
-    seeking = true;
-    resumeRef = null;
-    setPos(target);
     setSeekTarget(null);
+    setPaused(false);
+    setPos(target);
     setLanding(target);
     setStatus('loading');
+    vodRetries = 0;
     requestAnimationFrame(() =>
-      setTimeout(async () => {
+      setTimeout(() => {
         if (disposed) return;
-        await player.seek(target);
-        if (disposed) return;
-        seeking = false;
-        lastAdvanceAt = Date.now();
-        if (paused()) {
-          setStatus('playing');
-          setLanding(null);
-        }
+        player.stop();
+        void openVod(target / 1000);
       }, 50),
     );
   }
@@ -489,6 +495,17 @@ export function Player(props: { media: Media }) {
       else if (k === 'back') {
         clearInterval(nextTimer);
         setNextIn(0);
+        back();
+      }
+      return true;
+    }
+    if (seekTarget() !== null) {
+      if (k === 'left' || k === 'rw') seekBy(-1, k === 'rw' ? 30 : 10);
+      else if (k === 'right' || k === 'ff') seekBy(1, k === 'ff' ? 30 : 10);
+      else if (k === 'enter' || k === 'playpause' || k === 'play') commitSeek();
+      else if (k === 'back' || k === 'pause') cancelSeek();
+      else if (k === 'stop') {
+        saveProgress(true);
         back();
       }
       return true;
@@ -528,8 +545,9 @@ export function Player(props: { media: Media }) {
     }
     if (m.kind === 'live') {
       if (k === 'enter' || k === 'left') openGuide();
-      else if (k === 'chup' || k === 'up') zap(1);
-      else if (k === 'chdown' || k === 'down') zap(-1);
+      // setas seguem a lista (▲ = canal de cima); CH▲▼ segue a TV (CH▲ = próximo número, que fica abaixo na lista)
+      else if (k === 'chup' || k === 'down') zap(1);
+      else if (k === 'chdown' || k === 'up') zap(-1);
       else if (k === 'blue') void toggleFav('live', channelId());
       return true;
     }
@@ -584,7 +602,7 @@ export function Player(props: { media: Media }) {
         subTimer = setTimeout(() => setSubtitle(''), Math.max(800, durationMs || 3000));
       },
       onTime: (ms) => {
-        if (seeking || seekTarget() !== null) return;
+        if (seekTarget() !== null) return;
         if (Math.abs(ms - lastMs) > 200) {
           lastMs = ms;
           lastAdvanceAt = Date.now();
@@ -620,19 +638,14 @@ export function Player(props: { media: Media }) {
     });
     const pop = pushKeyHandler(onKey);
     onCleanup(pop);
-    const onKeyUp = (e: KeyboardEvent) => {
-      const k = keyName(e);
-      if (seekTarget() !== null && (k === 'left' || k === 'right' || k === 'rw' || k === 'ff')) commitSeek();
-    };
-    document.addEventListener('keyup', onKeyUp, true);
-    onCleanup(() => document.removeEventListener('keyup', onKeyUp, true));
     if (m.kind === 'live') openChannel(m.channelId);
     else openVod(m.position || 0);
     watchdog = setInterval(() => {
-      if (status() === 'error' || seeking) return;
+      if (status() === 'error') return;
       if (m.kind !== 'live') {
-        if (status() === 'loading' && landing() === null && vodOpenedAt && Date.now() - vodOpenedAt > VOD_STARTUP_MS + bufferMs) retryVod();
-        else if (status() !== 'playing' && (status() === 'buffering' || landing() !== null) && waitSec() > VOD_STALL_S + settings.buffer) setStatus('error');
+        // abrindo (início ou salto, que reabre no ponto): tenta de novo 1× sozinho, depois erro
+        if (status() === 'loading' && vodOpenedAt && Date.now() - vodOpenedAt > VOD_STARTUP_MS + bufferMs) retryVod();
+        else if (status() === 'buffering' && waitSec() > VOD_STALL_S + settings.buffer) setStatus('error');
         else if (status() === 'playing' && !paused() && seekTarget() === null && lastAdvanceAt && Date.now() - lastAdvanceAt > SILENT_STALL_MS) {
           // diz que toca, mas o tempo não anda: mostra que está carregando (e o limite de 30 s vale)
           resumeRef = null;
@@ -652,7 +665,6 @@ export function Player(props: { media: Media }) {
     saveProgress(true);
     disposed = true;
     clearTimeout(overlayTimer);
-    clearTimeout(seekTimer);
     clearInterval(nextTimer);
     clearInterval(watchdog);
     clearTimeout(zapTimer);
@@ -684,10 +696,28 @@ export function Player(props: { media: Media }) {
   };
   const shownPos = () => (seekTarget() !== null ? seekTarget()! : pos());
   const seekDelta = () => (seekTarget() !== null ? (seekTarget()! - pos()) / 1000 : 0);
-  const vodTitle = () => (m.kind === 'movie' ? m.title : m.kind === 'episode' ? m.seriesTitle : '');
+  // nome do episódio: o provedor costuma mandar só "Série S03E05"; aí vale o do TMDB (cache do worker)
+  const seriesId = m.kind === 'episode' ? m.seriesId : 0;
+  const [tmdbEpName] = createResource(episode, async (ep) => {
+    try {
+      const tv = await call('tmdbSeriesView', seriesId);
+      const eps = tv ? await call('tmdbSeasonView', tv.id, ep.season) : null;
+      const x = (eps || []).find((e) => e.episode === ep.episode);
+      return x ? x.name : '';
+    } catch {
+      return ''; // o TMDB só complementa
+    }
+  });
+  const epName = () => {
+    const ep = episode();
+    return ep ? episodeName(ep.title, tmdbEpName.latest) : '';
+  };
+  const vodTitle = () => (m.kind === 'movie' ? m.title : m.kind === 'episode' ? epName() || m.seriesTitle : '');
   const vodSub = () => {
     const ep = episode();
-    return ep ? `${t('common.seasonEp', { s: ep.season, e: ep.episode })}${ep.title ? ' · ' + ep.title : ''}` : '';
+    if (!ep || m.kind !== 'episode') return '';
+    const se = t('common.seasonEp', { s: ep.season, e: ep.episode });
+    return epName() ? `${m.seriesTitle} · ${se}` : se;
   };
   const audioOptions = createMemo<OptionItem[]>(() =>
     tracks().audio.map((a, i) => ({ id: String(a.index), label: langLabel(a.lang) || t('player.track', { n: i + 1 }) })),
@@ -728,6 +758,7 @@ export function Player(props: { media: Media }) {
               {seekDelta() >= 0 ? '+' : '−'}
               {fmtClock(Math.abs(seekDelta()))}
             </span>
+            <span class="t-caption c-2">{t('player.seekHint')}</span>
           </div>
         </div>
       </Show>

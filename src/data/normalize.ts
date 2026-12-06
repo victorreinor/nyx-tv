@@ -143,3 +143,14 @@ export function decodeEntities(s: string): string {
     .replace(/&gt;/g, '>')
     .replace(/&amp;/g, '&');
 }
+
+/**
+ * Nome do episódio para mostrar. Tira o "Série S01E02 -" do título do provedor; se sobrar nada ou algo
+ * genérico ("Episódio 3", "Capítulo 3"), usa o do TMDB. Vazio = sem nome (quem mostra põe "T1 E2").
+ */
+export function episodeName(providerTitle: string, tmdbName?: string): string {
+  const own = providerTitle.replace(/^.*?S\d+\s*E\d+\s*[-–:]?\s*/i, '').trim();
+  const generic = !own || /^(cap[ií]tulo|epis[oó]dio|episode|ep\.?)\s*\d+$/i.test(own);
+  if (!generic) return own;
+  return tmdbName ? tmdbName.trim() : '';
+}

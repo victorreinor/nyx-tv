@@ -7,7 +7,7 @@ import { openItem, playEpisode } from '../app/play';
 import { openYouTube } from '../app/youtube';
 import { top } from '../app/router';
 import { toast, toggleFav } from '../app/state';
-import { displayTitle, tmdbImage } from '../data/normalize';
+import { displayTitle, episodeName, tmdbImage } from '../data/normalize';
 import { isStarted, moreRelevant, WATCHED } from '../data/user';
 import { CastCard, EPISODE, POSTER, PosterCard, WideCard } from '../ui/cards';
 import { type Action, ActionRow, ChipRow } from '../ui/controls';
@@ -75,9 +75,7 @@ export function ShowDetail(props: { id: string }) {
     seasonEpisodes().map((e) => {
       const p = byEpisode().get(e.id);
       const extra = (tmEpisodes() || []).find((x) => x.episode === e.episode);
-      const providerTitle = e.title.replace(/^.*?S\d+\s*E\d+\s*[-–]?\s*/i, '');
-      // título genérico do provedor ("Capítulo 3", vazio) dá lugar ao do TMDB
-      const title = extra && extra.name && (!providerTitle || /^(cap[ií]tulo|epis[oó]dio|episode|ep\.?)\s*\d+$/i.test(providerTitle)) ? extra.name : providerTitle;
+      const title = episodeName(e.title, extra && extra.name);
       const pct = p && p.duration ? p.position / p.duration : 0;
       const watched = pct >= WATCHED;
       return {
@@ -91,6 +89,20 @@ export function ShowDetail(props: { id: string }) {
       } as CardItem;
     }),
   );
+
+  /** Episódio selecionado na fileira: o topo mostra o nome, a duração e a sinopse dele no lugar dos da série. */
+  const focusedEp = createMemo(() => {
+    const h = episodes();
+    if (!h || !h.isActive()) return null;
+    const e = seasonEpisodes()[h.index()];
+    if (!e) return null;
+    const extra = (tmEpisodes() || []).find((x) => x.episode === e.episode);
+    const secs = e.duration || (extra && extra.runtime ? extra.runtime * 60 : 0);
+    return {
+      line: [t('common.seasonEp', { s: e.season, e: e.episode }), episodeName(e.title, extra && extra.name), secs ? fmtDuration(secs) : ''].filter(Boolean).join('  ·  '),
+      plot: realPlot(e.plot) || (extra ? extra.overview : ''),
+    };
+  });
 
   const play = (episodeId: string, position: number, at?: { season: number; episode: number }) => {
     const i = info();
@@ -142,14 +154,15 @@ export function ShowDetail(props: { id: string }) {
         <DetailHero
           backdrop={tmdbImage(info()!.series.backdrop, 'w1280') || (tm() ? tm()!.backdrop : '') || tmdbImage(info()!.series.poster, 'w780')}
           title={displayTitle(info()!.series.name)}
-          meta={[
+          meta={focusedEp() ? [focusedEp()!.line] : [
             info()!.series.year ? String(info()!.series.year) : '',
             info()!.seasons.length === 1 ? t('detail.oneSeason') : t('detail.seasons', { n: info()!.seasons.length }),
             info()!.series.genre || (tm() ? tm()!.genres.slice(0, 3).join(', ') : ''),
             tm() ? certLabel(tm()!.certification) : '',
             tm() && tm()!.rating ? `★ ${tm()!.rating.toFixed(1)}` : info()!.series.rating ? `★ ${(info()!.series.rating * 2).toFixed(1)}` : '',
           ]}
-          plot={realPlot(info()!.series.plot) || (tm() ? tm()!.overview : '')}
+          plot={focusedEp() ? focusedEp()!.plot : realPlot(info()!.series.plot) || (tm() ? tm()!.overview : '')}
+          plotLines
         >
           <FocusZone axis="row" autofocus>
             <ActionRow actions={actions} class="detail__actions" />

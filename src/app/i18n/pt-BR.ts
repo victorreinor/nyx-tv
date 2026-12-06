@@ -245,6 +245,7 @@ export const ptBR = {
   'player.aspect.fill': 'Preencher',
   'player.aspect.hint': 'Preencher estica a imagem para a tela toda (também no botão amarelo do player)',
   'player.goingTo': 'Indo para {t}…',
+  'player.seekHint': 'OK vai para este ponto · Voltar cancela',
   'player.waitLoad': 'Aguarde carregar (Voltar cancela)',
   'home.newEpisodes': 'Novos episódios',
   'card.newEpisode': 'Novo ep.',

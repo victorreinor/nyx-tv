@@ -246,6 +246,7 @@ export const en: Record<MessageKey, string> = {
   'player.aspect.fill': 'Fill',
   'player.aspect.hint': 'Fill stretches the picture to the whole screen (also on the yellow button in the player)',
   'player.goingTo': 'Jumping to {t}…',
+  'player.seekHint': 'OK jumps here · Back cancels',
   'player.waitLoad': 'Wait for it to load (Back cancels)',
   'home.newEpisodes': 'New episodes',
   'card.newEpisode': 'New ep.',
