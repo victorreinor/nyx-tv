@@ -545,9 +545,9 @@ export function Player(props: { media: Media }) {
     }
     if (m.kind === 'live') {
       if (k === 'enter' || k === 'left') openGuide();
-      // setas seguem a lista (▲ = canal de cima); CH▲▼ segue a TV (CH▲ = próximo número, que fica abaixo na lista)
-      else if (k === 'chup' || k === 'down') zap(1);
-      else if (k === 'chdown' || k === 'up') zap(-1);
+      // setas e CH▲▼ seguem a lista como ela aparece na tela: ▲ = canal de cima
+      else if (k === 'chdown' || k === 'down') zap(1);
+      else if (k === 'chup' || k === 'up') zap(-1);
       else if (k === 'blue') void toggleFav('live', channelId());
       return true;
     }
