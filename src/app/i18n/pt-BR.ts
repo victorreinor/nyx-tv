@@ -185,6 +185,7 @@ export const ptBR = {
   'update.current': 'Você está na versão mais nova.',
   'update.ready': 'Versão {v} baixada. Ela entra na próxima vez que o Nyx abrir.',
   'update.reinstall': 'A versão {v} precisa ser instalada pelo celular ou PC, como na primeira vez.',
+  'update.reinstall.fire': 'A versão {v} precisa de um APK novo: baixe pelo Downloader e instale por cima (github.com/victorreinor/nyx-tv/releases).',
   'update.error': 'Não deu para procurar agora. O Nyx tenta de novo mais tarde.',
   'update.check': 'Procurar agora',
   'update.apply': 'Abrir a versão nova',

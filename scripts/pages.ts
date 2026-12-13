@@ -32,27 +32,33 @@ export function assertSamsung(code: string) {
   if (/NyxShell|NyxWorkerUrl/.test(code)) throw new Error('o pacote da Samsung levou código do Fire TV (ver src/app/platform.ts)');
 }
 
-export function buildPages(out = join(root, '.build', 'pages')): { version: string; shell: string; out: string } {
-  const dist = join(root, 'dist');
+/** Um canal de atualização: `dir/manifest.json` + `dir/<versão>/{app,worker}.js`, a partir de um build pronto. */
+export function writeChannel(dist: string, dir: string, shell: string, check: (code: string) => void = () => undefined): string {
   const version = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version as string;
-  const shell = shellHash();
   // o boot.js leva versão e casca do build: confere que o dist é deste código
   const boot = readFileSync(join(dist, 'boot.js'), 'utf8');
   const literal = (v: string) => new RegExp('[`"\']' + v.split('.').join('\\.') + '[`"\']');
-  if (!literal(shell).test(boot) || !literal(version).test(boot)) throw new Error('dist/ é de outro build: rode bun run build');
+  if (!literal(shell).test(boot) || !literal(version).test(boot)) throw new Error(dist + ' é de outro build: compile de novo');
 
-  rmSync(out, { recursive: true, force: true });
-  const dir = join(out, 'update', version);
-  mkdirSync(dir, { recursive: true });
+  const to = join(dir, version);
+  mkdirSync(to, { recursive: true });
   const files: Record<string, { sha256: string; size: number }> = {};
   for (const f of FILES) {
     const bytes = readFileSync(join(dist, f));
     assertNoSecrets(bytes.toString('utf8'));
-    assertSamsung(bytes.toString('utf8'));
+    check(bytes.toString('utf8'));
     files[f] = { sha256: createHash('sha256').update(bytes).digest('hex'), size: bytes.length };
-    copyFileSync(join(dist, f), join(dir, f));
+    copyFileSync(join(dist, f), join(to, f));
   }
-  writeFileSync(join(out, 'update', 'manifest.json'), JSON.stringify({ version, shell, files, date: new Date().toISOString() }, null, 2) + '\n');
+  writeFileSync(join(dir, 'manifest.json'), JSON.stringify({ version, shell, files, date: new Date().toISOString() }, null, 2) + '\n');
+  return version;
+}
+
+/** O canal da Samsung (update/). O do Fire TV (fire/) é o scripts/pages-fire.ts. */
+export function buildPages(out = join(root, '.build', 'pages')): { version: string; shell: string; out: string } {
+  const shell = shellHash('tizen');
+  rmSync(out, { recursive: true, force: true });
+  const version = writeChannel(join(root, 'dist'), join(out, 'update'), shell, assertSamsung);
   // a raiz só aponta para o repositório (o site existe para a atualização)
   writeFileSync(join(out, 'index.html'), '<!doctype html><meta charset="utf-8"><title>Nyx</title><meta http-equiv="refresh" content="0; url=https://github.com/victorreinor/nyx-tv">\n');
   return { version, shell, out };

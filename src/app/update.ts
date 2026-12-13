@@ -3,8 +3,10 @@
 // O GitHub Actions publica cada versão em GitHub Pages: update/manifest.json + update/<versão>/{app,worker}.js.
 import { createSignal } from 'solid-js';
 import { newer } from '../boot/ota';
+import { isFireTv } from './platform';
 
-export const DEFAULT_UPDATE_URL = 'https://victorreinor.github.io/nyx-tv/update/';
+// cada plataforma tem o seu canal: o build da Samsung não leva código do Fire TV, e vice-versa
+export const DEFAULT_UPDATE_URL = 'https://victorreinor.github.io/nyx-tv/' + (isFireTv ? 'fire/' : 'update/');
 const TIMEOUT_MS = 20000;
 const FILES = ['app.js', 'worker.js'] as const;
 

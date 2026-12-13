@@ -91,7 +91,8 @@ Works on Fire OS (Android based). Tested on a Fire TV Stick Lite with Fire OS 7.
 
 ### Update
 
-On Fire TV, Nyx does **not** update itself. For a new version, download its APK from [releases](https://github.com/victorreinor/nyx-tv/releases)
+From 1.13.0 on, Nyx updates itself over the internet, like on Samsung TVs. Only when *Settings › About* asks for a new APK
+(a change in the Android part), or if you have 1.12.0: download the APK from [releases](https://github.com/victorreinor/nyx-tv/releases)
 (the ones starting with `fire-`) with Downloader and install it over the old one. Playlists, favorites and history stay.
 
 ### Good to know

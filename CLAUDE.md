@@ -56,8 +56,20 @@ Mesmo app web dentro de uma casca Android (`android/`): WebView transparente por
 - Método Java novo chamado pelo JS precisa de `@JavascriptInterface` (o `proguard-rules.pro` mantém os anotados).
 - APK de produção, assinado com a chave de debug do Mac (`~/.android/debug.keystore`). **Perder essa chave obriga todo mundo a desinstalar** para atualizar.
 - O ícone quadrado sobre cinza é do launcher da Amazon (não usa o `android:banner` de app de fora). O launcher também guarda o ícone antigo por um tempo.
-- Sem atualização sem cabo: publica-se um release à parte, sem virar o "latest" (os instaladores da Samsung baixam o `latest`): `gh release create fire-vX.Y.Z .build/apk/nyx.apk --latest=false`.
+- **Atualização sem cabo** (1.13.0 em diante): canal próprio em `.build/pages/fire/` (`scripts/pages-fire.ts`), publicado pelo mesmo `release.yml`; se falhar, o da Samsung sai assim mesmo. A casca do Fire (`shellHash('fire')`) é o manifesto, o Java, o shim, `src/boot`, `index.html` e `public/`: mexeu neles, precisa de APK novo (o app avisa em Configurações › Sobre).
+- A volta de uma versão quebrada depende do `WebViewClient` da `MainActivity`: sem ele o `location.reload()` do carregador é ignorado e a tela fica preta. Não tire.
+- Testar: `UPDATE_URL=http://<mac>:8791/fire/` no `apk.ts` e no `pages-fire.ts`, com `bun tools/update-server.ts`. Espere ~1 min antes de fechar o app: a WebView demora a gravar o `localStorage`.
 - Teste no emulador (`nyx-fire`) antes do aparelho. O WebView do APK de produção não aceita inspeção: use capturas e `adb logcat` (tag `Nyx`).
+
+### Gerar e publicar o APK
+
+A maioria das versões **não** precisa de APK novo: o `release.yml` publica o canal do Fire TV e os aparelhos se atualizam sozinhos. Precisa de APK quando a casca muda (manifesto, Java, shim, `src/boot`, `index.html`, `public/`), e vale renovar para quem for instalar do zero.
+
+1. Lance a versão normal antes (`bun run release …`), para o APK sair com o número certo do `package.json`.
+2. `bun scripts/apk.ts` (SDK em `~/Library/Android/sdk`, Java 17). **Sem** `UPDATE_URL`: ela é só para teste e ficaria gravada no APK. Sai em `.build/apk/nyx.apk`.
+3. Instale no aparelho e confira: `adb connect <ip>:5555` e `adb install -r .build/apk/nyx.apk` (mantém listas e favoritos; nunca desinstale para atualizar).
+4. Publique: `gh release create fire-vX.Y.Z .build/apk/nyx.apk --latest=false --title "Nyx X.Y.Z para Fire TV" --notes "…"`. O `--latest=false` é obrigatório: os instaladores da Samsung baixam o `latest`.
+5. Confira que o `latest` continua sendo o `vX.Y.Z` com o `nyx.wgt`: `gh release list`.
 
 ## Mapa
 

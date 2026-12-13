@@ -47,7 +47,7 @@ searches 40 thousand titles while you type.
 | 🌐 **3 languages** | Português (Brasil), English, Español. |
 | 🔒 **Parental PIN** | Adult categories hidden by default (PIN `0000`, changeable). |
 | 🎨 **Own design system** | Night palette, Manrope, focus ring + scale, zero blur and zero heavy shadows. |
-| 🔄 **Updates itself** | On Samsung TVs, after the first install new versions arrive over the internet and start the next time Nyx opens. Every file is hash-checked, and a version that fails to open is rolled back on its own. |
+| 🔄 **Updates itself** | After the first install, new versions arrive over the internet and start the next time Nyx opens. Every file is hash-checked, and a version that fails to open is rolled back on its own. |
 
 ## 📸 Screenshots
 
@@ -269,7 +269,7 @@ junta as versões SD/HD/FHD/4K do mesmo canal, lembra exatamente onde você paro
 | 🌐 **3 idiomas** | Português (Brasil), English, Español. |
 | 🔒 **PIN para adultos** | Categorias adultas escondidas por padrão (PIN `0000`, dá para trocar). |
 | 🎨 **Design system próprio** | Paleta noturna, Manrope, foco com anel e escala, zero desfoque e zero sombra pesada. |
-| 🔄 **Atualiza sozinho** | Nas TVs Samsung, depois da primeira instalação as versões novas chegam pela internet e entram na próxima vez que o Nyx abrir. Cada arquivo é conferido por hash, e uma versão que não abre volta sozinha para a anterior. |
+| 🔄 **Atualiza sozinho** | Depois da primeira instalação, as versões novas chegam pela internet e entram na próxima vez que o Nyx abrir. Cada arquivo é conferido por hash, e uma versão que não abre volta sozinha para a anterior. |
 
 ## 📲 Instalar na sua TV
 

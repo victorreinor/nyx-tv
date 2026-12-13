@@ -21,11 +21,18 @@ function walk(dir: string): string[] {
     });
 }
 
-export function shellHash(): string {
-  const files = [join(root, 'index.html'), join(root, 'tizen/config.xml'), ...walk(join(root, 'public')), ...walk(join(root, 'src/boot'))]
+//
+// Fire TV: a casca é o APK. No lugar do config.xml entram o manifesto do Android, o Java e o shim.
+export function shellHash(platform = process.env.VITE_PLATFORM): string {
+  const fire = platform === 'fire';
+  const native = fire
+    ? [join(root, 'android/app/src/main/AndroidManifest.xml'), ...walk(join(root, 'android/app/src/main/java')), ...walk(join(root, 'android/shim'))]
+    : [join(root, 'tizen/config.xml')];
+  const files = [join(root, 'index.html'), ...native, ...walk(join(root, 'public')), ...walk(join(root, 'src/boot'))]
     .map((p) => relative(root, p).split('\\').join('/'))
     .sort();
   const h = createHash('sha256');
+  if (fire) h.update('fire\0');
   for (const f of files) {
     let body = readFileSync(join(root, f));
     // a versão do config.xml muda a cada release e não muda a casca

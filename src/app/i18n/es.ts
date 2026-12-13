@@ -186,6 +186,7 @@ export const es: Record<MessageKey, string> = {
   'update.current': 'Tienes la versión más reciente.',
   'update.ready': 'Versión {v} descargada. Entra la próxima vez que se abra Nyx.',
   'update.reinstall': 'La versión {v} se debe instalar desde el celular o la PC, como la primera vez.',
+  'update.reinstall.fire': 'La versión {v} necesita un APK nuevo: bájalo con Downloader e instálalo encima (github.com/victorreinor/nyx-tv/releases).',
   'update.error': 'No se pudo buscar ahora. Nyx lo intentará más tarde.',
   'update.check': 'Buscar ahora',
   'update.apply': 'Abrir la versión nueva',

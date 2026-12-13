@@ -15,8 +15,10 @@ import android.view.WindowManager;
 import android.webkit.ConsoleMessage;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 
 import androidx.media3.ui.PlayerView;
@@ -61,6 +63,14 @@ public class MainActivity extends Activity {
         player = new AvPlayer(this, video, this::emit);
         web.addJavascriptInterface(player, "NyxAvplay");
         web.addJavascriptInterface(new Shell(), "NyxShell");
+        // Sem um WebViewClient o Android ignora o location.reload() feito durante a abertura, que é como o
+        // carregador volta de uma versão quebrada (tela preta). Endereço de fora do pacote não abre.
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return !"file".equals(request.getUrl().getScheme());
+            }
+        });
         web.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onConsoleMessage(ConsoleMessage m) {

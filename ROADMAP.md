@@ -41,7 +41,7 @@ Ordem = valor para quem assiste ÷ esforço. Cada entrega vira uma versão (SemV
 ## Fire TV ✅ (1.12.0)
 
 - [x] **Fire TV Stick**: casca Android com ExoPlayer, controle sem teclas coloridas (botão ☰) e APK para instalar pelo Downloader. Samsung sem mudanças.
-- [ ] **Atualização automática no Fire TV** (hoje é instalar o APK novo por cima).
+- [x] **Atualização automática no Fire TV** (1.13.0): canal próprio, com volta automática de versão quebrada.
 - [ ] **Chave de assinatura própria**, no lugar da chave de debug do Mac.
 - [ ] **Testar no Fire TV**: legendas, troca de áudio, timer, 4K e uso longo.
 

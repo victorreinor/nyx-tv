@@ -43,6 +43,12 @@ jobs:
           else
             gh release create "$TAG" .build/release/nyx.wgt --title "Nyx $VERSION" --notes-file notes.md --verify-tag
           fi
+      # canal do Fire TV (.build/pages/fire/). Se falhar, o da Samsung é publicado assim mesmo
+      - id: fire
+        continue-on-error: true
+        run: bun scripts/pages-fire.ts
+      - if: steps.fire.outcome == 'failure'
+        run: echo "::warning::o canal de atualização do Fire TV não foi publicado"
       # mesmo build do nyx.wgt (scripts/pages.ts): manifest.json + app.js + worker.js
       - uses: actions/upload-pages-artifact@v4
         with:

@@ -91,7 +91,8 @@ Funciona no Fire OS (baseado em Android). Testado num Fire TV Stick Lite com Fir
 
 ### Atualizar
 
-No Fire TV o Nyx **não** se atualiza sozinho. Quando houver versão nova, baixe o APK dela em [releases](https://github.com/victorreinor/nyx-tv/releases)
+A partir da 1.13.0 o Nyx se atualiza sozinho pela internet, como na TV Samsung. Só quando *Configurações › Sobre* pedir um APK novo
+(mudança na parte Android) ou se você tem a 1.12.0: baixe o APK em [releases](https://github.com/victorreinor/nyx-tv/releases)
 (as que começam com `fire-`) pelo Downloader e instale por cima. Listas, favoritos e histórico continuam.
 
 ### Bom saber
