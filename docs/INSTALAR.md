@@ -1,6 +1,8 @@
-# 📲 Instalar o Nyx na sua TV Samsung
+# 📲 Instalar o Nyx na sua TV Samsung ou no Fire TV Stick
 
 <sub>[English](INSTALL.md) · Português</sub>
+
+Tem um Fire TV Stick? Vá direto para a [seção Fire TV Stick](#-fire-tv-stick). O resto desta página é para TV Samsung.
 
 O Nyx não está na loja da Samsung. Você instala **uma vez** com o **[Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung)**,
 um app gratuito da comunidade que manda o Nyx para a TV pelo Wi‑Fi. Ele roda no celular (Android) ou no computador
@@ -70,6 +72,33 @@ adicione um `.wgt` próprio por link e cole:
 ```
 https://github.com/victorreinor/nyx-tv/releases/latest/download/nyx.wgt
 ```
+
+## 🔥 Fire TV Stick
+
+Funciona no Fire OS (baseado em Android). Testado num Fire TV Stick Lite com Fire OS 7. Sticks com o Vega OS da Amazon não rodam APK.
+
+### Instalar
+
+1. Na tela inicial, procure e instale o app **Downloader** (ícone laranja).
+2. Abra *Configurações* → *Minha Fire TV* → *Opções do desenvolvedor* → *Instalar apps desconhecidos* e ligue o **Downloader**.
+   Se *Opções do desenvolvedor* não aparecer: em *Minha Fire TV* → *Sobre*, clique 7 vezes no nome do aparelho.
+3. Abra o Downloader, digite o endereço abaixo, baixe e toque em **Instalar**:
+
+   ```
+   https://github.com/victorreinor/nyx-tv/releases/download/fire-v1.12.0/nyx.apk
+   ```
+4. Abra o Nyx e adicione a sua lista (Xtream Codes ou M3U).
+
+### Atualizar
+
+No Fire TV o Nyx **não** se atualiza sozinho. Quando houver versão nova, baixe o APK dela em [releases](https://github.com/victorreinor/nyx-tv/releases)
+(as que começam com `fire-`) pelo Downloader e instale por cima. Listas, favoritos e histórico continuam.
+
+### Bom saber
+
+- O ícone aparece quadrado, com faixas cinza: é como o Fire TV mostra apps instalados por fora da loja.
+- O Fire TV não deixa apps de fora da loja criarem fileiras de "continuar assistindo" na tela inicial. O Nyx mostra isso no próprio Início.
+- O botão **☰** do controle faz o papel das teclas coloridas.
 
 ---
 

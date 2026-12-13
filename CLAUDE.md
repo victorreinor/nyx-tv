@@ -1,6 +1,6 @@
 # CLAUDE.md — Nyx
 
-Player de IPTV para **Samsung TV (Tizen)**. Alvo real: Tizen 6.0 → **Chromium 76**, 1920×1080, ARMv7, 2 GB, só controle remoto.
+Player de IPTV para **Samsung TV (Tizen)** e **Fire TV Stick** (ver "Fire TV"). Alvo principal: Tizen 6.0 → **Chromium 76**, 1920×1080, ARMv7, 2 GB, só controle remoto.
 SolidJS + Vite (bundle IIFE) · dados num **Web Worker** · vídeo pelo **AVPlay** · sem backend.
 Código, comentários e commits em **pt-BR**. Interface em PT-BR/EN/ES.
 
@@ -15,6 +15,7 @@ Produto/visão: [README.md](README.md) · próximos passos: [ROADMAP.md](ROADMAP
 | `bun run demo` | Xtream **fictício** em `localhost:8790` (usuário/senha `demo`) |
 | `bun run check` | **rode antes de commitar**: tsc + testes + build + checagem Chrome 76 |
 | `bun test` | testes puros (`tests/`) |
+| `bun scripts/apk.ts [--report]` | APK do Fire TV em `.build/apk/nyx.apk` (SDK do Android + Java 17) |
 | `./scripts/tv.sh [--seed] [--report]` | build → assina → instala → abre na TV (`TV_IP`, padrão 192.168.15.15) |
 | `bun run report` | recebe logs/erros/memória da TV (build com `--report`) em `tools/.reports/nyx.jsonl` |
 | `bun scripts/shot.ts <pasta> [teclas…]` | Chrome headless: aperta teclas e salva capturas (`URL`, `SHOT_PROFILE`, `WAIT_MS`) |
@@ -37,6 +38,26 @@ Teclas no navegador: setas, Enter=OK, Esc/Backspace=Voltar, F1–F4=vermelha/ver
 9. **Credenciais nunca no Git.** Só em `.env.local` (ignorado) ou no `localStorage` da TV. Capturas do README só com o servidor demo.
 10. **Limpe o que criar:** timer, intervalo e listener sempre com `onCleanup`. Cache no worker sempre com limite (LRU).
 11. **A casca só muda com motivo.** `src/boot/`, `index.html`, `tizen/config.xml` e `public/` não chegam pela atualização sem cabo. Mexeu neles, o hash da casca muda (`scripts/shell.ts`) e **toda TV precisa reinstalar o `.wgt`**. Asset novo (imagem, fonte) não vai em `public/`: embuta no bundle.
+
+## Fire TV
+
+Mesmo app web dentro de uma casca Android (`android/`): WebView transparente por cima do ExoPlayer. Testado no Fire TV Stick Lite (Fire OS 7, WebView 132, ~1 GB).
+
+**Regra número um: o app da Samsung não muda por causa do Fire TV.** Todo comportamento só do Fire passa por `isFireTv` (`src/app/platform.ts`), que é decidido no **build** (`VITE_PLATFORM=fire`), e texto diferente usa a chave `nome.fire` no i18n. O APK é montado em `.build/apk/web`, nunca em `dist/`; o `wgt.ts` e o `pages.ts` falham se sobrar código do Fire TV (`assertSamsung`).
+
+| Caminho | Responsabilidade |
+|---|---|
+| `android/shim/android.js` | finge o `webapis.avplay` da Samsung; `NyxWorkerUrl` (a WebView não inicia worker de `file://`) |
+| `android/…/AvPlayer.java` | ExoPlayer: **um player para todos os vídeos** (só recria se o buffer mudar), teto de 48 MB |
+| `android/…/MainActivity.java` | teclas do controle → códigos Samsung (☰ = 93 → `menu`), YouTube, sair |
+| `src/ui/ActionsMenu.tsx` | o botão ☰ faz o papel das teclas coloridas |
+
+- O `player.seek` é nativo só no Fire TV; reabrir o vídeo para saltar (como na Samsung) fazia o provedor mandar um clipe de manutenção.
+- Método Java novo chamado pelo JS precisa de `@JavascriptInterface` (o `proguard-rules.pro` mantém os anotados).
+- APK de produção, assinado com a chave de debug do Mac (`~/.android/debug.keystore`). **Perder essa chave obriga todo mundo a desinstalar** para atualizar.
+- O ícone quadrado sobre cinza é do launcher da Amazon (não usa o `android:banner` de app de fora). O launcher também guarda o ícone antigo por um tempo.
+- Sem atualização sem cabo: publica-se um release à parte, sem virar o "latest" (os instaladores da Samsung baixam o `latest`): `gh release create fire-vX.Y.Z .build/apk/nyx.apk --latest=false`.
+- Teste no emulador (`nyx-fire`) antes do aparelho. O WebView do APK de produção não aceita inspeção: use capturas e `adb logcat` (tag `Nyx`).
 
 ## Mapa
 

@@ -1,10 +1,11 @@
 <p align="center">
-  <img src="docs/banner.svg" alt="Nyx — IPTV for Samsung TVs, made for the night" width="100%">
+  <img src="docs/banner.svg" alt="Nyx — IPTV for Samsung TVs and Fire TV Stick, made for the night" width="100%">
 </p>
 
 <p align="center">
   <img alt="version" src="https://img.shields.io/badge/version-1.12.0-8e7bff?style=flat-square">
   <img alt="Samsung Tizen" src="https://img.shields.io/badge/Samsung%20Tizen-6.0%2B-1428a0?style=flat-square">
+  <img alt="Fire TV" src="https://img.shields.io/badge/Fire%20TV-Fire%20OS%207-ff9900?style=flat-square">
   <img alt="SolidJS" src="https://img.shields.io/badge/SolidJS-1.9-2c4f7c?style=flat-square">
   <img alt="Bun" src="https://img.shields.io/badge/Bun-1.3-fbf0df?style=flat-square&labelColor=14151a">
   <img alt="bundle" src="https://img.shields.io/badge/bundle-145%20KB-5be3a5?style=flat-square">
@@ -21,7 +22,7 @@
 
 ## 🌙 What is Nyx?
 
-**Nyx** is an IPTV player for Samsung Smart TVs (Tizen), designed for the couch at night:
+**Nyx** is an IPTV player for Samsung Smart TVs (Tizen) and Amazon Fire TV Stick, designed for the couch at night:
 a dark interface that never flashes white, focus you can see from three meters away,
 and an app that stays fast on an entry-level TV.
 
@@ -46,7 +47,7 @@ searches 40 thousand titles while you type.
 | 🌐 **3 languages** | Português (Brasil), English, Español. |
 | 🔒 **Parental PIN** | Adult categories hidden by default (PIN `0000`, changeable). |
 | 🎨 **Own design system** | Night palette, Manrope, focus ring + scale, zero blur and zero heavy shadows. |
-| 🔄 **Updates itself** | After the first install, new versions arrive over the internet and start the next time Nyx opens. Every file is hash-checked, and a version that fails to open is rolled back on its own. |
+| 🔄 **Updates itself** | On Samsung TVs, after the first install new versions arrive over the internet and start the next time Nyx opens. Every file is hash-checked, and a version that fails to open is rolled back on its own. |
 
 ## 📸 Screenshots
 
@@ -73,6 +74,16 @@ a free community app for Android or computer that sends Nyx to the TV over Wi‑
 3. In Apps2Samsung: pick your TV → **Nyx** (*IPTV & Live TV*) → **Install**.
 
 👉 **[Step-by-step guide, updates and troubleshooting](docs/INSTALL.md)**
+
+## 🔥 Install on a Fire TV Stick
+
+Works on Fire OS (Android based). Tested on a Fire TV Stick Lite with Fire OS 7. Sticks running Amazon's Vega OS do not run APKs.
+
+1. On the Fire TV, install **Downloader** from the Amazon store.
+2. *Settings* → *My Fire TV* → *Developer options* → *Install unknown apps* → turn **Downloader** on.
+3. In Downloader, type `https://github.com/victorreinor/nyx-tv/releases/download/fire-v1.12.0/nyx.apk` and install.
+
+👉 **[Step-by-step guide and updates](docs/INSTALL.md#-fire-tv-stick)**
 
 ## ⚡ Measured on a real TV
 
@@ -152,6 +163,18 @@ TMDB_KEY=your_tmdb_v3_key   # optional
 
 `./scripts/tv.sh --report` streams the TV's errors to your computer (`bun run report`).
 
+### 3. Build the Fire TV APK
+
+Needs the Android SDK and Java 17.
+
+```bash
+bun scripts/apk.ts      # .build/apk/nyx.apk
+adb connect 192.168.0.60 && adb install -r .build/apk/nyx.apk
+```
+
+The web app is the same one; `android/` is a small shell (WebView over ExoPlayer) that imitates Samsung's video API.
+Everything specific to Fire TV is decided at build time, so none of it reaches the Samsung package.
+
 ## 🎮 Remote control
 
 | Key | Guide | Player (live) | Player (movie/episode) |
@@ -167,6 +190,9 @@ TMDB_KEY=your_tmdb_v3_key   # optional
 | CH ▲▼ | — | change channel | — |
 | ⏪ ⏩ | — | — | −30 s / +30 s |
 
+**Fire TV remote:** there are no color keys. The **☰ (menu)** button opens the actions of the screen (favorite, categories, jump to now, reminder)
+and, in the player, the options. ⏪ ⏩ also switch seasons in the episode list.
+
 ## 🗂️ Project structure
 
 ```
@@ -179,6 +205,7 @@ src/
 tests/        bun test (data + quality logic)
 scripts/      tv.sh (deploy), release.ts, check-compat.ts, shot.ts (visual tests)
 tools/        demo server, TV diagnostic, log receiver
+android/      Fire TV shell (WebView + ExoPlayer)
 ```
 
 | Script | What it does |
@@ -186,6 +213,7 @@ tools/        demo server, TV diagnostic, log receiver
 | `bun run dev` | dev server with a proxy for providers without CORS |
 | `bun run check` | typecheck + tests + build + Chromium 76 compatibility check |
 | `./scripts/tv.sh` | build → sign → install → open on the TV |
+| `bun scripts/apk.ts` | build the Fire TV APK |
 | `bun run release patch\|minor\|major` | bump version, write the changelog, commit and tag |
 | `bun scripts/shot.ts <dir> [keys…]` | press remote keys in headless Chrome and save screenshots |
 
@@ -216,7 +244,7 @@ Nyx does not provide any content. Use it only with playlists you have the right 
 
 ## 🌙 O que é o Nyx?
 
-O **Nyx** é um player de IPTV para Smart TVs Samsung (Tizen), pensado para o sofá, de noite:
+O **Nyx** é um player de IPTV para Smart TVs Samsung (Tizen) e Amazon Fire TV Stick, pensado para o sofá, de noite:
 interface escura que nunca dá clarão, foco que dá para ver a 3 metros e um app que continua
 rápido mesmo numa TV de entrada.
 
@@ -241,7 +269,7 @@ junta as versões SD/HD/FHD/4K do mesmo canal, lembra exatamente onde você paro
 | 🌐 **3 idiomas** | Português (Brasil), English, Español. |
 | 🔒 **PIN para adultos** | Categorias adultas escondidas por padrão (PIN `0000`, dá para trocar). |
 | 🎨 **Design system próprio** | Paleta noturna, Manrope, foco com anel e escala, zero desfoque e zero sombra pesada. |
-| 🔄 **Atualiza sozinho** | Depois da primeira instalação, as versões novas chegam pela internet e entram na próxima vez que o Nyx abrir. Cada arquivo é conferido por hash, e uma versão que não abre volta sozinha para a anterior. |
+| 🔄 **Atualiza sozinho** | Nas TVs Samsung, depois da primeira instalação as versões novas chegam pela internet e entram na próxima vez que o Nyx abrir. Cada arquivo é conferido por hash, e uma versão que não abre volta sozinha para a anterior. |
 
 ## 📲 Instalar na sua TV
 
@@ -253,6 +281,16 @@ um app gratuito da comunidade, para Android ou computador, que manda o Nyx para 
 3. No Apps2Samsung: escolha a TV → **Nyx** (*IPTV & Live TV*) → **Instalar**.
 
 👉 **[Passo a passo, atualização e problemas comuns](docs/INSTALAR.md)**
+
+## 🔥 Instalar no Fire TV Stick
+
+Funciona no Fire OS (baseado em Android). Testado num Fire TV Stick Lite com Fire OS 7. Sticks com o Vega OS da Amazon não rodam APK.
+
+1. No Fire TV, instale o app **Downloader** pela loja da Amazon.
+2. *Configurações* → *Minha Fire TV* → *Opções do desenvolvedor* → *Instalar apps desconhecidos* → ligue o **Downloader**.
+3. No Downloader, digite `https://github.com/victorreinor/nyx-tv/releases/download/fire-v1.12.0/nyx.apk` e instale.
+
+👉 **[Passo a passo e atualização](docs/INSTALAR.md#-fire-tv-stick)**
 
 ## ⚡ Medido numa TV de verdade
 
@@ -318,6 +356,18 @@ TMDB_KEY=sua_chave_v3_do_tmdb   # opcional
 
 `./scripts/tv.sh --report` manda os erros da TV para o seu computador (`bun run report`).
 
+### 3. Compile o APK do Fire TV
+
+Precisa do SDK do Android e do Java 17.
+
+```bash
+bun scripts/apk.ts      # .build/apk/nyx.apk
+adb connect 192.168.0.60 && adb install -r .build/apk/nyx.apk
+```
+
+O app web é o mesmo; `android/` é uma casca pequena (WebView por cima do ExoPlayer) que imita a API de vídeo da Samsung.
+Tudo que é só do Fire TV é decidido no build, então nada disso vai no pacote da Samsung.
+
 ## 🎮 Controle remoto
 
 | Tecla | Grade | Player (ao vivo) | Player (filme/episódio) |
@@ -332,6 +382,9 @@ TMDB_KEY=sua_chave_v3_do_tmdb   # opcional
 | 🔵 Azul | favoritar | favoritar | — |
 | CH ▲▼ | — | troca de canal | — |
 | ⏪ ⏩ | — | — | −30 s / +30 s |
+
+**Controle do Fire TV:** não tem teclas coloridas. O botão **☰ (menu)** abre as ações da tela (favoritar, categorias, voltar para agora, lembrar)
+e, no player, as opções. ⏪ ⏩ também trocam de temporada na lista de episódios.
 
 ## 🏷️ Versões
 

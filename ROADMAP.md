@@ -38,6 +38,13 @@ Ordem = valor para quem assiste ÷ esforço. Cada entrega vira uma versão (SemV
   - As respostas ficam em cache por 30 dias; as falhas ficam anotadas por 1 dia, para não insistir.
   - Se o TMDB cair, o app fica igual ao de hoje.
 
+## Fire TV ✅ (1.12.0)
+
+- [x] **Fire TV Stick**: casca Android com ExoPlayer, controle sem teclas coloridas (botão ☰) e APK para instalar pelo Downloader. Samsung sem mudanças.
+- [ ] **Atualização automática no Fire TV** (hoje é instalar o APK novo por cima).
+- [ ] **Chave de assinatura própria**, no lugar da chave de debug do Mac.
+- [ ] **Testar no Fire TV**: legendas, troca de áudio, timer, 4K e uso longo.
+
 ## Depois
 
 - [ ] **Sintonizar por número**: digitar `1`, `0`, `5` no controle vai para o canal 105.

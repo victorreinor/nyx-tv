@@ -1,6 +1,8 @@
-# 📲 Install Nyx on your Samsung TV
+# 📲 Install Nyx on your Samsung TV or Fire TV Stick
 
 <sub>English · [Português](INSTALAR.md)</sub>
+
+On a Fire TV Stick? Jump to the [Fire TV Stick section](#-fire-tv-stick). The rest of this page is for Samsung TVs.
 
 Nyx is not in the Samsung store. You install it **once** with **[Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung)**,
 a free community app that sends Nyx to the TV over Wi‑Fi. It runs on your phone (Android) or computer
@@ -70,6 +72,33 @@ add your own `.wgt` by link and paste:
 ```
 https://github.com/victorreinor/nyx-tv/releases/latest/download/nyx.wgt
 ```
+
+## 🔥 Fire TV Stick
+
+Works on Fire OS (Android based). Tested on a Fire TV Stick Lite with Fire OS 7. Sticks running Amazon's Vega OS do not run APKs.
+
+### Install
+
+1. From the home screen, search for and install the **Downloader** app (orange icon).
+2. Open *Settings* → *My Fire TV* → *Developer options* → *Install unknown apps* and turn **Downloader** on.
+   No *Developer options*? In *My Fire TV* → *About*, click the device name 7 times.
+3. Open Downloader, type the address below, download and tap **Install**:
+
+   ```
+   https://github.com/victorreinor/nyx-tv/releases/download/fire-v1.12.0/nyx.apk
+   ```
+4. Open Nyx and add your playlist (Xtream Codes or M3U).
+
+### Update
+
+On Fire TV, Nyx does **not** update itself. For a new version, download its APK from [releases](https://github.com/victorreinor/nyx-tv/releases)
+(the ones starting with `fire-`) with Downloader and install it over the old one. Playlists, favorites and history stay.
+
+### Good to know
+
+- The icon shows as a square with grey bars: that is how Fire TV draws apps installed outside its store.
+- Fire TV does not let such apps add "continue watching" rows to its home screen. Nyx shows that on its own Home.
+- The **☰** button on the remote replaces the color keys.
 
 ---
 
