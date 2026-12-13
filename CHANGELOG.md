@@ -4,6 +4,15 @@ Versões seguem [SemVer](https://semver.org/lang/pt-BR/): **correção** sobe o 
 **funcionalidade** sobe o do meio (1.1.0), **mudança grande** sobe o primeiro (2.0.0).
 Gerado por `bun run release patch|minor|major`.
 
+## [1.13.0] — 2026-12-13
+
+### Novidades
+- Fire TV passa a se atualizar sozinho (instale o APK novo uma vez)
+- suporte ao Fire TV Stick
+
+### Outros
+- docs: Fire TV Stick, como instalar e atualizar
+
 ## [Fire TV 1.12.0] — 2026-12-13
 
 Primeira versão para **Fire TV Stick** (release `fire-v1.12.0`, arquivo `nyx.apk`). O app das TVs Samsung não mudou.

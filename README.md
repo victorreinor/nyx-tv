@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img alt="version" src="https://img.shields.io/badge/version-1.12.0-8e7bff?style=flat-square">
+  <img alt="version" src="https://img.shields.io/badge/version-1.13.0-8e7bff?style=flat-square">
   <img alt="Samsung Tizen" src="https://img.shields.io/badge/Samsung%20Tizen-6.0%2B-1428a0?style=flat-square">
   <img alt="Fire TV" src="https://img.shields.io/badge/Fire%20TV-Fire%20OS%207-ff9900?style=flat-square">
   <img alt="SolidJS" src="https://img.shields.io/badge/SolidJS-1.9-2c4f7c?style=flat-square">
