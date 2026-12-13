@@ -3,6 +3,7 @@
 //   .build/pages/update/manifest.json          versão, casca e SHA-256 de cada arquivo
 //   .build/pages/update/<versão>/app.js
 //   .build/pages/update/<versão>/worker.js
+//   .build/pages/index.html, en/, img/…      a página do projeto (scripts/site.ts)
 //
 // O `bun run wgt` já chama (o .wgt e a atualização saem do mesmo build). Sozinho: bun scripts/pages.ts
 import { createHash } from 'node:crypto';
@@ -10,6 +11,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSyn
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { shellHash } from './shell';
+import { buildSite } from './site';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const FILES = ['app.js', 'worker.js'];
@@ -59,8 +61,8 @@ export function buildPages(out = join(root, '.build', 'pages')): { version: stri
   const shell = shellHash('tizen');
   rmSync(out, { recursive: true, force: true });
   const version = writeChannel(join(root, 'dist'), join(out, 'update'), shell, assertSamsung);
-  // a raiz só aponta para o repositório (o site existe para a atualização)
-  writeFileSync(join(out, 'index.html'), '<!doctype html><meta charset="utf-8"><title>Nyx</title><meta http-equiv="refresh" content="0; url=https://github.com/victorreinor/nyx-tv">\n');
+  // a raiz é a página do projeto (scripts/site.ts); as TVs só leem update/ e fire/
+  buildSite(out);
   return { version, shell, out };
 }
 
