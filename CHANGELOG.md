@@ -4,6 +4,11 @@ Versões seguem [SemVer](https://semver.org/lang/pt-BR/): **correção** sobe o 
 **funcionalidade** sobe o do meio (1.1.0), **mudança grande** sobe o primeiro (2.0.0).
 Gerado por `bun run release patch|minor|major`.
 
+## [1.13.2] — 2026-12-13
+
+### Outros
+- docs: verificação do site no Google Search Console
+
 ## [1.13.1] — 2026-12-13
 
 ### Outros
