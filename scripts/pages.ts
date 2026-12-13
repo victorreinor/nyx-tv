@@ -18,13 +18,18 @@ const FILES = ['app.js', 'worker.js'];
  * Senha, servidor e chaves do .env.local não podem ir para um arquivo público (build feito com --seed).
  * Só os segredos: o nome de usuário pode coincidir com texto do app (ex.: o usuário do GitHub em Sobre).
  */
-function assertNoSecrets(code: string) {
+export function assertNoSecrets(code: string) {
   const env = join(root, '.env.local');
   if (!existsSync(env)) return;
   for (const line of readFileSync(env, 'utf8').split('\n')) {
     const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*"?([^"\n]*)"?\s*$/);
     if (m && /PASS|HOST|KEY|TOKEN|SECRET/.test(m[1]) && m[2].length >= 6 && code.includes(m[2])) throw new Error(`o build contém o valor de ${m[1]} do .env.local (build com --seed?). Rode bun run build de novo sem ele.`);
   }
+}
+
+/** Nada do Fire TV pode ir para as TVs Samsung (ver src/app/platform.ts). */
+export function assertSamsung(code: string) {
+  if (/NyxShell|NyxWorkerUrl/.test(code)) throw new Error('o pacote da Samsung levou código do Fire TV (ver src/app/platform.ts)');
 }
 
 export function buildPages(out = join(root, '.build', 'pages')): { version: string; shell: string; out: string } {
@@ -43,6 +48,7 @@ export function buildPages(out = join(root, '.build', 'pages')): { version: stri
   for (const f of FILES) {
     const bytes = readFileSync(join(dist, f));
     assertNoSecrets(bytes.toString('utf8'));
+    assertSamsung(bytes.toString('utf8'));
     files[f] = { sha256: createHash('sha256').update(bytes).digest('hex'), size: bytes.length };
     copyFileSync(join(dist, f), join(dir, f));
   }

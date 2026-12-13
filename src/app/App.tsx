@@ -9,6 +9,8 @@ import { UpdateWatcher } from './UpdateWatcher';
 import { PreviewWatcher } from './PreviewWatcher';
 import { VideoLayer } from '../player/VideoLayer';
 import { player } from '../player/engine';
+import { ActionsMenu, visibleActions } from '../ui/ActionsMenu';
+import type { OptionItem } from '../ui/controls';
 import { clearFocus, dispatchKey, FocusZone, focusZone, type Zone } from './focus';
 import { t } from './i18n';
 import { exitApp, keyName, registerTizenKeys } from './keys';
@@ -61,6 +63,7 @@ function seedPlaylist() {
 
 export function App() {
   const [booted, setBooted] = createSignal(false);
+  const [actions, setActions] = createSignal<OptionItem[]>([]);
   const zones = new Map<Route, Zone>();
   let lastBack = 0;
   let lastArrow = 0;
@@ -89,6 +92,7 @@ export function App() {
       lastArrow = now;
     }
     if (dispatchKey(k)) return;
+    if (k === 'menu') return void setActions(visibleActions());
     if (k !== 'back') return;
     // seção: conteúdo → menu → Início → sair
     if (isSection(top()) && !isSidebarActive() && focusSidebar()) return;
@@ -176,6 +180,9 @@ export function App() {
       <ReminderWatcher />
       <UpdateWatcher />
       <PreviewWatcher />
+      <Show when={actions().length}>
+        <ActionsMenu actions={actions()} onClose={() => setActions([])} />
+      </Show>
       <Toast />
     </Show>
   );

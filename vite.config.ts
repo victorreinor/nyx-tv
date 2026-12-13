@@ -77,6 +77,8 @@ export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(version) },
   plugins: [solid(), classicScripts(), devProxy()],
   build: {
+    // o APK do Fire TV sai em outra pasta (scripts/apk.ts): dist/ é só da Samsung
+    outDir: process.env.NYX_OUT || 'dist',
     target: 'chrome76',
     cssTarget: 'chrome76',
     modulePreload: false,

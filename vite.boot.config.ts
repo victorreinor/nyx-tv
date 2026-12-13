@@ -9,7 +9,7 @@ export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(version), __SHELL__: JSON.stringify(shellHash()) },
   build: {
     target: 'chrome76',
-    outDir: 'dist',
+    outDir: process.env.NYX_OUT || 'dist',
     emptyOutDir: false,
     copyPublicDir: false,
     minify: true,

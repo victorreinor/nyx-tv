@@ -2,6 +2,7 @@
 // <video> HTML5 no navegador do Mac (só para desenvolver a interface).
 //
 // É um singleton porque o AVPlay é um só. A camada <object> fica fixa no App (VideoLayer).
+import { isFireTv } from '../app/platform';
 import { createSignal } from 'solid-js';
 
 export interface EngineEvents {
@@ -256,6 +257,21 @@ export const player = {
         reject(e instanceof Error ? e : new Error(String(e)));
       }
     }
+  },
+
+  /**
+   * Salta sem reabrir o stream. `false` = este aparelho precisa reabrir no ponto (Samsung: o `seekTo`
+   * tocando segura a TV). No Fire TV é o contrário: reabrir faz o provedor contar a conexão anterior.
+   */
+  seek(ms: number): boolean {
+    const av = avplay();
+    if (!isFireTv || !av) return false;
+    const done = () => undefined;
+    safe(() => {
+      av.seekTo(ms, done, done);
+      av.play();
+    }, undefined);
+    return true;
   },
 
   play() {

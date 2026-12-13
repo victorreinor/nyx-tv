@@ -4,7 +4,7 @@ import { parse } from 'acorn';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const dist = join(import.meta.dir, '..', 'dist');
+const dist = process.env.NYX_OUT || join(import.meta.dir, '..', 'dist');
 let failed = false;
 
 for (const file of ['boot.js', 'app.js', 'worker.js']) {

@@ -6,9 +6,10 @@
 // Sai SEM assinatura, de propósito: o instalador assina de novo com o certificado da
 // TV de quem instala. O .wgt do ./scripts/tv.sh leva o seu certificado e só serve na sua TV.
 import { $ } from 'bun';
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { buildPages } from './pages';
+import { cleanEnv } from './env';
+import { assertSamsung, buildPages } from './pages';
 
 const root = join(import.meta.dir, '..');
 const out = join(root, '.build', 'release');
@@ -16,18 +17,12 @@ const stage = join(out, 'pkg');
 const wgt = join(out, 'nyx.wgt');
 
 // O arquivo é público: nada da lista do .env.local (--seed) nem do endereço do --report.
-const envFiles = ['.env', '.env.local', '.env.production', '.env.production.local'];
-const leaking = envFiles.filter((f) => existsSync(join(root, f)) && /^\s*VITE_/m.test(readFileSync(join(root, f), 'utf8')));
-if (leaking.length) {
-  console.error(`ERRO: ${leaking.join(', ')} define VITE_*, que iria para dentro do app publicado`);
-  process.exit(1);
-}
-const env: Record<string, string> = {};
-for (const [k, v] of Object.entries(process.env)) if (v !== undefined && !k.startsWith('VITE_')) env[k] = v;
+const env = cleanEnv(root, /^\s*VITE_/m);
 
 $.cwd(root);
 await $`bun run build`.env(env);
 await $`bun scripts/check-compat.ts`;
+assertSamsung(readFileSync(join(root, 'dist/app.js'), 'utf8'));
 
 // versão do pacote da TV = versão do package.json (igual ao tv.sh)
 const version = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version as string;

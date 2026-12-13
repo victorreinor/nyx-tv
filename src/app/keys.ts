@@ -1,10 +1,12 @@
 // Teclas do controle Samsung (e equivalentes no teclado, para desenvolver no Mac).
 
+import { isFireTv } from './platform';
+
 export type KeyName =
   | 'up' | 'down' | 'left' | 'right' | 'enter' | 'back'
   | 'red' | 'green' | 'yellow' | 'blue'
   | 'play' | 'pause' | 'playpause' | 'stop' | 'ff' | 'rw'
-  | 'chup' | 'chdown' | 'info'
+  | 'chup' | 'chdown' | 'info' | 'menu'
   | '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9';
 
 const BY_CODE: Record<number, KeyName> = {
@@ -15,6 +17,8 @@ const BY_CODE: Record<number, KeyName> = {
   427: 'chup', 428: 'chdown', 457: 'info',
   33: 'chup', 34: 'chdown', // PageUp/PageDown no Mac
 };
+
+if (isFireTv) BY_CODE[93] = 'menu'; // ☰ do Fire TV: ações da tela (ui/ActionsMenu.tsx)
 
 // No Mac: F1–F4 fazem as teclas coloridas, espaço = play/pause.
 const BY_KEY: Record<string, KeyName> = { F1: 'red', F2: 'green', F3: 'yellow', F4: 'blue', ' ': 'playpause', i: 'info' };

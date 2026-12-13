@@ -4,7 +4,7 @@ import { defineConfig } from 'vite';
 export default defineConfig({
   build: {
     target: 'chrome76',
-    outDir: 'dist',
+    outDir: process.env.NYX_OUT || 'dist',
     emptyOutDir: false,
     copyPublicDir: false,
     lib: {

@@ -1,6 +1,6 @@
 """Gera o ícone do Nyx (lua crescente + estrela) em PNG, sem dependências externas.
 
-Uso: python3 scripts/make-icon.py saida.png [tamanho]
+Uso: python3 scripts/make-icon.py saida.png [largura] [altura]
 """
 import struct
 import sys
@@ -32,12 +32,17 @@ def mix(a, b, t):
     return tuple(round(a[k] + (b[k] - a[k]) * t) for k in range(3))
 
 
-def png(path, size=512):
+def png(path, width=512, height=None):
+    """Quadrado = o ícone. Retangular = o mesmo desenho no centro de um fundo 16:9 (Fire TV)."""
+    height = height or width
+    mark = min(width, height)
+    mx, my = (width - mark) // 2, (height - mark) // 2
     rows = []
-    for y in range(size):
+    for y in range(height):
         row = bytearray(b"\x00")
-        for x in range(size):
-            m, st = coverage(x, y, size)
+        for x in range(width):
+            inside = mx <= x < mx + mark and my <= y < my + mark
+            m, st = coverage(x - mx, y - my, mark) if inside else (0, 0)
             c = mix(BG, MOON, m)
             c = mix(c, STAR, st)
             row += bytes(c)
@@ -47,10 +52,10 @@ def png(path, size=512):
         body = kind + data
         return struct.pack(">I", len(data)) + body + struct.pack(">I", zlib.crc32(body) & 0xFFFFFFFF)
 
-    ihdr = struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0)
+    ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
     with open(path, "wb") as f:
         f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(b"".join(rows), 9)) + chunk(b"IEND", b""))
 
 
 if __name__ == "__main__":
-    png(sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 512)
+    png(sys.argv[1], *[int(v) for v in sys.argv[2:4]])

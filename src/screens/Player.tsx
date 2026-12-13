@@ -12,6 +12,7 @@ import { setLastChannel, toast, toggleFav } from '../app/state';
 import { checkHealth, healthLine } from '../app/health';
 import type { HealthReport } from '../data/types';
 import { episodeName } from '../data/normalize';
+import { isFireTv } from '../app/platform';
 import { isStarted, WATCHED } from '../data/user';
 import { type Aspect, ASPECTS, FULL, player, type Tracks } from '../player/engine';
 import { SLEEP_OPTIONS, setSleepTimer, sleepAt, sleepChoice } from '../player/sleep';
@@ -517,6 +518,7 @@ export function Player(props: { media: Media }) {
    * Aplica o salto reabrindo o vídeo no ponto escolhido. O `seekTo` com o vídeo tocando segurava a TV
    * por dezenas de segundos em alguns provedores (e às vezes terminava em erro); fechar e abrir de novo
    * já no ponto não trava e libera a conexão antes de pedir a nova. Desenha o "Indo para…" antes.
+   * Onde o salto direto funciona (`player.seek`), não reabre.
    */
   function commitSeek() {
     const target = seekTarget();
@@ -528,6 +530,11 @@ export function Player(props: { media: Media }) {
     setLanding(target);
     setStatus('loading');
     vodRetries = 0;
+    if (player.seek(target)) {
+      // o limite para abrir conta a partir do salto, senão o vigia reabre um vídeo aberto há tempo
+      vodOpenedAt = lastAdvanceAt = Date.now();
+      return;
+    }
     requestAnimationFrame(() =>
       setTimeout(() => {
         if (disposed) return;
@@ -588,6 +595,8 @@ export function Player(props: { media: Media }) {
       return true;
     }
     showOverlay();
+    // Fire TV: ☰ faz o papel da amarela (opções) e, na tela de erro, da verde (diagnóstico)
+    if (k === 'menu') k = status() === 'error' ? 'green' : 'yellow';
     if (status() === 'error' && k === 'green') {
       saveProgress(true);
       replace({ name: 'status' });
@@ -1021,9 +1030,11 @@ export function Player(props: { media: Media }) {
       </Show>
 
       <Show when={panel()}>
-        <FocusZone axis="col" trap onKey={(k) => (k === 'back' || k === 'yellow' ? (setPanel(false), true) : false)} class="player__panel stack g12">
+        <FocusZone axis="col" trap onKey={(k) => (k === 'back' || k === 'yellow' || k === 'menu' ? (setPanel(false), true) : false)} class="player__panel stack g12">
           <div class="row g12">
-            <span class="colorkey colorkey--yellow" />
+            <Show when={!isFireTv}>
+              <span class="colorkey colorkey--yellow" />
+            </Show>
             <h2 class="t-section">{t('player.options')}</h2>
           </div>
           <Show when={m.kind === 'episode'}>
@@ -1078,6 +1089,15 @@ export function Player(props: { media: Media }) {
               player.setAspect(id as Aspect);
             }}
           />
+          <Show when={isFireTv && m.kind === 'live'}>
+            <OptionList
+              items={() => [{ id: 'fav', label: t('common.favorite') }]}
+              onSelect={() => {
+                setPanel(false);
+                void toggleFav('live', channelId());
+              }}
+            />
+          </Show>
           <span class="t-micro c-3 player__panel-label">{t('player.sleepMin')}</span>
           <OptionList
             axis="row"
@@ -1117,8 +1137,9 @@ function EpisodeRail(props: {
       onFocusItem={(_, i) => props.onFocus(i)}
       onSelect={(_, i) => props.onSelect(i)}
       onKey={(k, _, i) => {
-        if (k !== 'chup' && k !== 'chdown') return false;
-        const to = props.seasonJump(k === 'chup' ? 1 : -1, i);
+        // ⏩⏪ também: o controle do Fire TV não tem CH▲▼
+        if (k !== 'chup' && k !== 'chdown' && !(isFireTv && (k === 'ff' || k === 'rw'))) return false;
+        const to = props.seasonJump(k === 'chup' || k === 'ff' ? 1 : -1, i);
         if (to !== -1 && handle) handle.setIndex(to);
         return true;
       }}

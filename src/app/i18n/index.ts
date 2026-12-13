@@ -2,6 +2,7 @@
 import { en } from './en';
 import { es } from './es';
 import { ptBR, type MessageKey } from './pt-BR';
+import { isFireTv } from '../platform';
 import { settings } from '../settings';
 
 export type Locale = 'pt-BR' | 'en' | 'es';
@@ -15,7 +16,10 @@ const DICTS: Record<Locale, Record<MessageKey, string>> = { 'pt-BR': ptBR, en, e
 
 export function t(key: MessageKey, vars?: Record<string, string | number>): string {
   const dict = DICTS[settings.locale] || ptBR;
-  let s = dict[key] || ptBR[key] || key;
+  // o controle do Fire TV não tem coloridas, números nem CH▲▼: texto que cita teclas tem a versão `.fire`
+  const fire = (key + '.fire') as MessageKey;
+  const k = isFireTv && fire in ptBR ? fire : key;
+  let s = dict[k] || ptBR[k] || k;
   if (vars) for (const k in vars) s = s.split('{' + k + '}').join(String(vars[k]));
   return s;
 }

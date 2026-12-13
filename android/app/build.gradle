@@ -1,0 +1,41 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'app.nyx.tv'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'app.nyx.tv'
+        // Fire OS 6 (API 25) para cima; o Fire Stick Lite é Fire OS 7 (API 28)
+        minSdk 25
+        targetSdk 34
+        // versão = package.json (scripts/apk.ts passa)
+        versionName = project.findProperty('nyxVersion') ?: '0.0.1'
+        def (ma, mi, pa) = versionName.tokenize('.').collect { it as int }
+        // o último dígito é do Android: subir força o launcher do Fire TV a reler ícone e banner
+        versionCode = (ma * 10000 + mi * 100 + pa) * 10 + 4
+    }
+
+    // Produção, mas assinado com a chave de debug deste Mac: instala por cima do que já está no
+    // aparelho sem apagar a lista. Para distribuir por loja, trocar por uma chave própria.
+    buildTypes {
+        release {
+            signingConfig signingConfigs.debug
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.media3:media3-exoplayer:1.8.0'
+    implementation 'androidx.media3:media3-exoplayer-hls:1.8.0'
+    implementation 'androidx.media3:media3-ui:1.8.0'
+}

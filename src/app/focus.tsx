@@ -4,6 +4,7 @@
 // Setas andam DENTRO da lista por índice; na borda, sobem para a zona pai e entram na
 // zona vizinha, que lembra o último filho focado. Não mede layout (getBoundingClientRect
 // força reflow e engasga a TV), então funciona igual com listas virtualizadas.
+import { isFireTv } from './platform';
 import {
   type Accessor,
   type JSX,
@@ -279,7 +280,9 @@ export function FocusZone(props: ZoneProps) {
     }
     if (pending === zone) pending = null;
     const cur = active();
-    if (cur && contains(zone, cur)) {
+    // a lista de dentro se desregistra antes e zera o ativo: numa camada, ativo vazio também era daqui
+    // (só no Fire TV, onde o menu ☰ depende disso; a Samsung segue como sempre foi)
+    if (cur ? contains(zone, cur) : isFireTv && !!trap) {
       setActive(null);
       // camada fechou: volta para onde estava, ou para o último foco pedido enquanto ela estava aberta
       if (trap) {

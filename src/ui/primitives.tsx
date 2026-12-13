@@ -1,4 +1,5 @@
 // Peças pequenas do design system. Todas são só visuais: o foco vem de quem as usa (useList).
+import { isFireTv } from '../app/platform';
 import { createSignal, For, type JSX, Show } from 'solid-js';
 import type { Quality } from '../data/types';
 import { Icon, type IconName } from './Icon';
@@ -90,10 +91,15 @@ export function monogram(name: string): string {
 export function ColorKeys(props: { keys: { color: 'red' | 'green' | 'yellow' | 'blue'; label: string }[] }) {
   return (
     <div class="row g32 colorkeys">
+      <Show when={isFireTv}>
+        <span>☰</span>
+      </Show>
       <For each={props.keys}>
         {(k) => (
-          <span class="row g8">
-            <span class={`colorkey colorkey--${k.color}`} />
+          <span class="row g8" data-color={k.color}>
+            <Show when={!isFireTv}>
+              <span class={`colorkey colorkey--${k.color}`} />
+            </Show>
             {k.label}
           </span>
         )}

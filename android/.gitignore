@@ -1,0 +1,7 @@
+.gradle/
+build/
+app/build/
+local.properties
+# gerados pelo scripts/apk.ts
+app/src/main/assets/
+app/src/main/res/drawable-xhdpi/
