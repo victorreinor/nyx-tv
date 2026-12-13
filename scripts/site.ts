@@ -13,6 +13,8 @@ const REPO = 'https://github.com/victorreinor/nyx-tv';
 /** APK do Fire TV que o site manda baixar. Troque quando publicar um release fire-* novo. */
 const APK = `${REPO}/releases/download/fire-v1.13.0/nyx.apk`;
 const WGT = `${REPO}/releases/latest/download/nyx.wgt`;
+/** Prova de dono no Google Search Console. Não tire: a propriedade perde a verificação. */
+const GOOGLE_VERIFICATION = 'dX1TIckrUB2i6NKA9CVA-ynqEZq5MaYRoiffNBELYVA';
 
 // lua crescente + estrela, a mesma geometria do scripts/make-icon.py
 const MARK = '<svg viewBox="0 0 24 24" aria-hidden="true"><mask id="m"><rect width="24" height="24" fill="#fff"/><circle cx="15.6" cy="8.6" r="7" fill="#000"/></mask><circle cx="11.2" cy="13" r="8.6" fill="#8e7bff" mask="url(#m)"/><circle cx="18" cy="5" r="1.3" fill="#edecf6"/></svg>';
@@ -84,7 +86,7 @@ function page(c: Copy, path: string, version: string): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(c.title)}</title>
 <meta name="description" content="${esc(c.description)}">
-<link rel="canonical" href="${url}">
+${path ? '' : `<meta name="google-site-verification" content="${GOOGLE_VERIFICATION}">\n`}<link rel="canonical" href="${url}">
 <link rel="alternate" hreflang="pt-BR" href="${SITE}">
 <link rel="alternate" hreflang="en" href="${SITE}en/">
 <link rel="alternate" hreflang="x-default" href="${SITE}">
