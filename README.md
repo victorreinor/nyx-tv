@@ -17,6 +17,10 @@
 </p>
 
 <p align="center">
+  🌐 <a href="https://victorreinor.github.io/nyx-tv/en/"><b>Website</b></a> · <a href="https://victorreinor.github.io/nyx-tv/en/install/">Installation guide</a>
+</p>
+
+<p align="center">
   <img src="docs/screenshots/02-live.png" alt="Nyx live TV guide" width="100%">
 </p>
 
@@ -241,6 +245,8 @@ Nyx does not provide any content. Use it only with playlists you have the right 
 <p align="center">
   <img src="docs/screenshots/01-home.png" alt="Início do Nyx" width="100%">
 </p>
+
+🌐 **[Site](https://victorreinor.github.io/nyx-tv/)** · [Guia de instalação](https://victorreinor.github.io/nyx-tv/instalar/)
 
 ## 🌙 O que é o Nyx?
 

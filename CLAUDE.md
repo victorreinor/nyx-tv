@@ -97,7 +97,7 @@ A maioria das versões **não** precisa de APK novo: o `release.yml` publica o c
 | `src/player/quality.ts` | escolha de qualidade + `StallMonitor` (troca automática). Puro, testado |
 | `src/screens/*` | uma tela por arquivo |
 | `src/ui/*` | design system: `tokens.css`, `components.css`, `screens.css`, `Rail`, `VGrid`, `controls`, `cards`, `overlays`, `Keyboard` |
-| `site/` + `scripts/site.ts` | página do projeto na raiz do GitHub Pages (pt-BR e `/en/`), gerada no release junto com a atualização. CSS moderno (não roda na TV). Ver antes: `bun scripts/site.ts` → `.build/site`. APK novo do Fire TV = trocar `APK` no `site.ts` |
+| `site/` + `scripts/site.ts` | página do projeto na raiz do GitHub Pages (pt-BR e `/en/`), gerada no release junto com a atualização. CSS moderno (não roda na TV). Ver antes: `bun scripts/site.ts` → `.build/site`. `/instalar/` e `/en/install/` saem de `docs/INSTALAR.md` e `INSTALL.md`. APK novo do Fire TV = trocar `APK` no `site.ts` e o link nos dois guias (o teste cobra) |
 | `tools/diag/` | app de diagnóstico que mediu a TV (base das decisões) |
 | `tools/demo-server.ts` | Xtream fictício |
 | `tizen/config.xml` | manifesto (privilégios, id `NyxTvApp01.Nyx`). A versão é sobrescrita pelo `package.json` no deploy |

@@ -38,6 +38,8 @@ export interface Copy {
   legal: string;
   trademarks: string;
   ogAlt: string;
+  /** página do guia de instalação; o corpo vem de docs/ */
+  guide: { title: string; description: string; h1: string; lead: string };
 }
 
 export const pt: Copy = {
@@ -127,6 +129,12 @@ export const pt: Copy = {
   legal: 'O Nyx é um player de mídia. Não fornece, hospeda, indexa nem vende canais, filmes, séries ou listas. Use apenas conteúdo que você tem direito de assistir. As telas mostram um servidor de demonstração com títulos fictícios.',
   trademarks: 'Projeto independente, sem vínculo com Samsung ou Amazon. Samsung, Tizen e Fire TV são marcas dos seus donos.',
   ogAlt: 'Nyx, player IPTV para TV Samsung e Fire TV Stick',
+  guide: {
+    title: 'Como instalar IPTV na TV Samsung e Fire TV Stick | Nyx',
+    description: 'Passo a passo para instalar o Nyx, player IPTV grátis, na TV Samsung (Tizen) pelo celular ou computador e no Fire TV Stick. Com problemas comuns.',
+    h1: 'Como instalar IPTV na TV Samsung e no Fire TV Stick',
+    lead: 'Instale o Nyx, um player IPTV grátis e de código aberto. Ele não vem com canais: você usa a sua própria lista M3U ou Xtream Codes.',
+  },
 };
 
 export const en: Copy = {
@@ -216,4 +224,10 @@ export const en: Copy = {
   legal: 'Nyx is a media player. It does not provide, host, index or sell channels, movies, series or playlists. Only use content you have the right to watch. Screenshots show a demo server with fictional titles.',
   trademarks: 'Independent project, not affiliated with Samsung or Amazon. Samsung, Tizen and Fire TV are trademarks of their owners.',
   ogAlt: 'Nyx, IPTV player for Samsung TV and Fire TV Stick',
+  guide: {
+    title: 'How to install IPTV on Samsung TV and Fire TV Stick | Nyx',
+    description: 'Step by step to install Nyx, a free IPTV player, on a Samsung Tizen TV from your phone or computer and on a Fire TV Stick. With troubleshooting.',
+    h1: 'How to install IPTV on Samsung TV and Fire TV Stick',
+    lead: 'Install Nyx, a free and open source IPTV player. It comes with no channels: you use your own M3U or Xtream Codes playlist.',
+  },
 };

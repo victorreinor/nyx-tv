@@ -85,7 +85,7 @@ Works on Fire OS (Android based). Tested on a Fire TV Stick Lite with Fire OS 7.
 3. Open Downloader, type the address below, download and tap **Install**:
 
    ```
-   https://github.com/victorreinor/nyx-tv/releases/download/fire-v1.12.0/nyx.apk
+   https://github.com/victorreinor/nyx-tv/releases/download/fire-v1.13.0/nyx.apk
    ```
 4. Open Nyx and add your playlist (Xtream Codes or M3U).
 
