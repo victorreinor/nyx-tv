@@ -1,6 +1,6 @@
 // Teclas do controle Samsung (e equivalentes no teclado, para desenvolver no Mac).
 
-import { isFireTv } from './platform';
+import { isFireTv, isWebOS } from './platform';
 
 export type KeyName =
   | 'up' | 'down' | 'left' | 'right' | 'enter' | 'back'
@@ -18,6 +18,7 @@ const BY_CODE: Record<number, KeyName> = {
   33: 'chup', 34: 'chdown', // PageUp/PageDown no Mac
 };
 
+if (isWebOS) BY_CODE[461] = 'back'; // Voltar do controle LG
 if (isFireTv) BY_CODE[93] = 'menu'; // ☰ do Fire TV: ações da tela (ui/ActionsMenu.tsx)
 
 // No Mac: F1–F4 fazem as teclas coloridas, espaço = play/pause.

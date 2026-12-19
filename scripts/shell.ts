@@ -23,16 +23,21 @@ function walk(dir: string): string[] {
 
 //
 // Fire TV: a casca é o APK. No lugar do config.xml entram o manifesto do Android, o Java e o shim.
+// LG (webOS): a casca é o .ipk. No lugar do config.xml entram o appinfo.json e o shim.
 export function shellHash(platform = process.env.VITE_PLATFORM): string {
   const fire = platform === 'fire';
+  const webos = platform === 'webos';
   const native = fire
     ? [join(root, 'android/app/src/main/AndroidManifest.xml'), ...walk(join(root, 'android/app/src/main/java')), ...walk(join(root, 'android/shim'))]
-    : [join(root, 'tizen/config.xml')];
+    : webos
+      ? [join(root, 'webos/appinfo.json'), ...walk(join(root, 'webos/shim'))]
+      : [join(root, 'tizen/config.xml')];
   const files = [join(root, 'index.html'), ...native, ...walk(join(root, 'public')), ...walk(join(root, 'src/boot'))]
     .map((p) => relative(root, p).split('\\').join('/'))
     .sort();
   const h = createHash('sha256');
   if (fire) h.update('fire\0');
+  if (webos) h.update('webos\0');
   for (const f of files) {
     let body = readFileSync(join(root, f));
     // a versão do config.xml muda a cada release e não muda a casca

@@ -1,0 +1,14 @@
+{
+  "id": "app.nyx.tv",
+  "version": "0.0.0",
+  "vendor": "Nyx",
+  "type": "web",
+  "main": "index.html",
+  "title": "Nyx",
+  "icon": "icon.png",
+  "largeIcon": "largeIcon.png",
+  "bgColor": "#0a0a12",
+  "resolution": "1920x1080",
+  "disableBackHistoryAPI": true,
+  "requiredACG": []
+}

@@ -63,6 +63,13 @@ export function displayTitle(name: string): string {
   return clean || String(name || '').trim();
 }
 
+/** Nome de categoria de canais para exibir: tira o "Canais" que o provedor põe na frente ("Canais ✨ 4K UHD" → "4K UHD"). */
+export function displayCategory(name: string): string {
+  const raw = String(name || '').trim();
+  const clean = raw.replace(/^canais(?![\p{L}\p{N}])[^\p{L}\p{N}]*/iu, '').trim();
+  return clean || raw;
+}
+
 export const QUALITY_RANK: Record<Quality, number> = { '4K': 4, FHD: 3, HD: 2, SD: 1, '': 0 };
 
 const ADULT = /(adult|xxx|porn|onlyfans|privacy|\+ ?18|18 ?\+|sensual|brasileirinhas|er[oó]tic|hentai|⛔)/i;

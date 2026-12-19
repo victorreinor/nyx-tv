@@ -2,7 +2,7 @@
 // e o guia de instalação (/instalar/ e /en/install/), gerado a partir de docs/.
 // O scripts/pages.ts chama no release. Para ver antes: bun scripts/site.ts (sai em .build/site).
 //
-// Não toca em update/ nem em fire/, os canais de atualização das TVs.
+// Não toca em update/, fire/ nem webos/, os canais de atualização das TVs.
 import { copyFileSync, cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,6 +14,8 @@ const REPO = 'https://github.com/victorreinor/nyx-tv';
 /** APK do Fire TV que o site manda baixar. Troque quando publicar um release fire-* novo. */
 const APK = `${REPO}/releases/download/fire-v1.13.0/nyx.apk`;
 const WGT = `${REPO}/releases/latest/download/nyx.wgt`;
+/** Pacote da LG (webOS): o release.yml anexa com este nome. */
+const IPK = `${REPO}/releases/latest/download/nyx.ipk`;
 /** Prova de dono no Google Search Console. Não tire: a propriedade perde a verificação. */
 const GOOGLE_VERIFICATION = 'dX1TIckrUB2i6NKA9CVA-ynqEZq5MaYRoiffNBELYVA';
 
@@ -152,7 +154,7 @@ function page(c: Copy, path: string, version: string): string {
       url,
       inLanguage: c.lang,
       applicationCategory: 'MultimediaApplication',
-      operatingSystem: 'Samsung Tizen 6.0+, Fire OS',
+      operatingSystem: 'Samsung Tizen 6.0+, LG webOS 5+, Fire OS',
       softwareVersion: version,
       downloadUrl: `${REPO}/releases`,
       license: `${REPO}/blob/main/LICENSE`,
@@ -224,6 +226,16 @@ function page(c: Copy, path: string, version: string): string {
         <div class="actions">
           <a class="btn btn-main" href="${guide}">${c.samsung.guide}</a>
           <a class="btn btn-ghost" href="${WGT}">${c.samsung.download}</a>
+        </div>
+      </article>
+      <article class="way">
+        <h3>${c.lg.title}</h3>
+        <p>${c.lg.needs}</p>
+        <ol>${c.lg.steps.map((s) => `<li>${s}</li>`).join('')}</ol>
+        <p>${c.lg.after}</p>
+        <div class="actions">
+          <a class="btn btn-main" href="${guide}#${c.lang === 'en' ? '-lg-tv-webos' : '-tv-lg-webos'}">${c.lg.guide}</a>
+          <a class="btn btn-ghost" href="${IPK}">${c.lg.download}</a>
         </div>
       </article>
       <article class="way">

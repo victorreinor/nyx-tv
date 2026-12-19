@@ -89,7 +89,7 @@ section.block { padding: 76px 0; }
 .chips li { background: var(--s3); border-radius: 8px; padding: 3px 11px; font-size: 14px; font-weight: 800; letter-spacing: .04em; }
 
 /* instalação */
-.ways { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 34px; }
+.ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; margin-top: 34px; }
 .way { background: var(--s1); border: 1px solid var(--line); border-radius: 20px; padding: 30px; min-width: 0; }
 .way > p { color: var(--t2); font-size: 15px; margin-top: 8px; }
 .way ol { list-style: none; counter-reset: n; margin: 24px 0; display: grid; gap: 18px; }

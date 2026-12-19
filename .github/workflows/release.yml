@@ -1,8 +1,8 @@
 # Cada tag vX.Y.Z (bun run release + git push --follow-tags):
-#   1. vira um release no GitHub com o nyx.wgt anexado. É de lá que os instaladores de
+#   1. vira um release no GitHub com o nyx.wgt (e o nyx.ipk da LG) anexado. É de lá que os instaladores de
 #      celular e PC (Apps2Samsung, TV Installer…) baixam o Nyx;
-#   2. vai para o GitHub Pages (victorreinor.github.io/nyx-tv/update/), de onde as TVs que
-#      já têm o Nyx baixam a versão nova sozinhas (atualização sem cabo, ver src/boot/).
+#   2. vai para o GitHub Pages (victorreinor.github.io/nyx-tv/update/, fire/ e webos/), de onde as TVs que
+#      já têm o Nyx (Samsung, Fire TV, LG) baixam a versão nova sozinhas (atualização sem cabo, ver src/boot/).
 name: release
 
 on:
@@ -49,6 +49,23 @@ jobs:
         run: bun scripts/pages-fire.ts
       - if: steps.fire.outcome == 'failure'
         run: echo "::warning::o canal de atualização do Fire TV não foi publicado"
+      # pacote da LG (nyx.ipk) no mesmo release, é de lá que o site e o guia mandam baixar. Se falhar, o resto sai assim mesmo
+      - id: ipk
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          bun scripts/webos.ts
+          gh release upload "$TAG" .build/webos/nyx.ipk --clobber
+      - if: steps.ipk.outcome == 'failure'
+        run: echo "::warning::o nyx.ipk da LG não foi anexado ao release"
+      # canal da LG / webOS (.build/pages/webos/). Mesma regra: se falhar, os outros saem assim mesmo
+      - id: webos
+        continue-on-error: true
+        run: bun scripts/pages-webos.ts
+      - if: steps.webos.outcome == 'failure'
+        run: echo "::warning::o canal de atualização da LG (webOS) não foi publicado"
       # mesmo build do nyx.wgt (scripts/pages.ts): manifest.json + app.js + worker.js
       - uses: actions/upload-pages-artifact@v4
         with:

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { cleanPrograms, parseXmltv, parseXmltvDate, programsInRange } from '../src/data/epg';
 import { parseM3u, xtreamFromM3uUrl } from '../src/data/m3u';
-import { channelGroupKey, cleanChannelName, detectQuality, episodeName, isAdultCategory, isExplicitTitle, markAdultByContent, searchKey, tmdbImage } from '../src/data/normalize';
+import { displayCategory, channelGroupKey, cleanChannelName, detectQuality, episodeName, isAdultCategory, isExplicitTitle, markAdultByContent, searchKey, tmdbImage } from '../src/data/normalize';
 import { compareBy, keysetPage, type SortSpec } from '../src/data/paging';
 import { rankMatches } from '../src/data/search';
 import { fingerprint, hashText } from '../src/data/store';
@@ -449,4 +449,13 @@ describe('progresso', () => {
     await u.saveProgress({ ...base, position: 950, updatedAt: 3000 }, true);
     expect(u.getProgress('e:1')!.position).toBe(950);
   });
+});
+
+test('displayCategory tira o "Canais" do provedor', () => {
+  expect(displayCategory('Canais ✨ 4K UHD')).toBe('4K UHD');
+  expect(displayCategory('CANAIS | Globo Norte')).toBe('Globo Norte');
+  expect(displayCategory('Canal Brasil')).toBe('Canal Brasil');
+  expect(displayCategory('Canais')).toBe('Canais');
+  expect(displayCategory('Canaisx Top')).toBe('Canaisx Top');
+  expect(displayCategory('Esportes')).toBe('Esportes');
 });

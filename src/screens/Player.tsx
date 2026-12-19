@@ -979,7 +979,7 @@ export function Player(props: { media: Media }) {
                   {fmtTime(upNext()!.start)} · {upNext()!.title}
                 </span>
               </Show>
-              <span class="c-3 player__hint">{t('player.chHint')}</span>
+              <HintLine class="c-3 player__hint" text={t('player.chHint')} />
             </div>
           </section>
         </Show>
@@ -994,7 +994,7 @@ export function Player(props: { media: Media }) {
               <ProgressBar value={dur() ? shownPos() / dur() : 0} height={8} />
               <span>{fmtClock(dur() / 1000)}</span>
             </div>
-            <span class="c-3">{m.kind === 'episode' ? t('player.episodeHint') : t('player.vodHint')}</span>
+            <HintLine class="c-3" text={m.kind === 'episode' ? t('player.episodeHint') : t('player.vodHint')} />
           </section>
         </Show>
       </div>
@@ -1149,6 +1149,20 @@ export function Player(props: { media: Media }) {
 }
 
 /** Fileira de episódios do player. Componente próprio: o `useList` do Rail registra na zona da fileira. */
+/** Dica das teclas do player. No fim vai o quadrado amarelo + "opções" (no Fire TV o próprio texto já traz o ☰). */
+function HintLine(props: { text: string; class?: string }) {
+  return (
+    <span class={props.class}>
+      {props.text}
+      <Show when={!isFireTv}>
+        {' · '}
+        <span class="colorkey colorkey--yellow colorkey--inline" />
+        {t('player.optionsHint')}
+      </Show>
+    </span>
+  );
+}
+
 function EpisodeRail(props: {
   items: () => CardItem[];
   initial: number;

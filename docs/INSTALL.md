@@ -1,8 +1,8 @@
-# 📲 Install Nyx on your Samsung TV or Fire TV Stick
+# 📲 Install Nyx on your Samsung TV, LG TV or Fire TV Stick
 
 <sub>English · [Português](INSTALAR.md)</sub>
 
-On a Fire TV Stick? Jump to the [Fire TV Stick section](#-fire-tv-stick). The rest of this page is for Samsung TVs.
+On an LG TV? Jump to the [LG TV section](#-lg-tv-webos). On a Fire TV Stick? Jump to the [Fire TV Stick section](#-fire-tv-stick). The start of this page is for Samsung TVs.
 
 Nyx is not in the Samsung store. You install it **once** with **[Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung)**,
 a free community app that sends Nyx to the TV over Wi‑Fi. It runs on your phone (Android) or computer
@@ -73,6 +73,75 @@ add your own `.wgt` by link and paste:
 https://github.com/victorreinor/nyx-tv/releases/latest/download/nyx.wgt
 ```
 
+## 📺 LG TV (webOS)
+
+Works on LG TVs with **webOS 5 (2020) or newer**. Tested on an LG running webOS 25. LG has no store for outside apps, so Nyx goes in through the TV's own **Developer Mode**, from a computer on the same Wi‑Fi. It takes about 15 minutes, once.
+
+**You need:**
+
+- An LG TV with webOS 5 or newer.
+- A computer (Windows, macOS or Linux) with [Node.js](https://nodejs.org) installed, on the **same Wi‑Fi** as the TV (main network, not the guest one).
+- A free LG developer account (just email and password).
+
+### 1. Turn on Developer Mode on the TV
+
+1. Create the free account at [webostv.developer.lge.com](https://webostv.developer.lge.com) and confirm the email.
+2. On the TV, open the **LG Content Store**, search for **Developer Mode** and install it.
+3. Open the app, sign in and turn on **Dev Mode Status** and **Key Server**. The TV restarts.
+4. Open Developer Mode again and note the TV's **IP** (*IP Address*) and the **Passphrase**.
+
+### 2. Register the TV on the computer
+
+In a terminal, replace `TV_IP` with the IP you noted:
+
+```
+npx --yes --package=@webos-tools/cli -- ares-setup-device --add lg --info "{'host':'TV_IP','port':'9922','username':'prisoner'}"
+npx --package=@webos-tools/cli -- ares-novacom --device lg --getkey
+```
+
+The second command asks for the **passphrase**. Then save the passphrase in the registration (replace `PASSPHRASE`) and check it:
+
+```
+npx --package=@webos-tools/cli -- ares-setup-device --modify lg --info "{'host':'TV_IP','port':'9922','username':'prisoner','privateKey':'lg_webos','passphrase':'PASSPHRASE'}"
+npx --package=@webos-tools/cli -- ares-device -i --device lg
+```
+
+If the last command prints the TV's model, it is connected.
+
+### 3. Install Nyx on the LG
+
+Download [`nyx.ipk`](https://github.com/victorreinor/nyx-tv/releases/latest/download/nyx.ipk) and, in the folder where it landed:
+
+```
+npx --package=@webos-tools/cli -- ares-install --device lg nyx.ipk
+npx --package=@webos-tools/cli -- ares-launch --device lg app.nyx.tv
+```
+
+Done: Nyx opens on the TV and stays in the app list. Add your playlist (Xtream Codes or M3U) and you can watch.
+If you prefer windows to commands, [webOS Dev Manager](https://github.com/webosbrew/dev-manager-desktop), a community project, installs the same `.ipk` through Developer Mode.
+
+### Keeping it running
+
+Nyx updates itself over the internet, like on Samsung: it downloads the new version in the background and uses it the next time you open it.
+Only reinstall (step 3 again) if *Settings › About* asks for it. Playlists, favorites and progress stay.
+
+Developer Mode **expires**. Open the **Developer Mode** app now and then and select **Extend Session Time**. If it runs out, Nyx disappears from the TV: turn the mode on again and repeat step 3.
+
+### LG troubleshooting
+
+| Problem | What to do |
+|---|---|
+| The computer cannot reach the TV (`No route to host`, `Failed to get ssh private key`) | Check the IP and that **Key Server** is on. Computer and TV must be on the **same Wi‑Fi network** (if the router has a separate 5G network, use the same name on both) and the router's *AP Isolation / Client Isolation* option must be off. |
+| On macOS the terminal reaches nothing on the local network | *System Settings* → *Privacy & Security* → *Local Network* and turn on your terminal app. Quit and reopen the terminal. |
+| *All configured authentication methods failed* | The passphrase is not saved yet: run the `--modify` command from step 2. |
+| Nyx vanished from the TV | Developer Mode expired. Turn it on again in the Developer Mode app and repeat step 3. |
+
+### Good to know (LG)
+
+- On the **Magic Remote**, the arrows, OK, the pointer and the wheel work. If the pointer gets in the way, press an arrow and it hides.
+- The **color keys** open the same actions as on Samsung. Remotes without colors have a **123** button that shows the colors on screen.
+- Not on LG yet: choosing the video's audio track and subtitles, and the rows on the Nyx icon.
+
 ## 🔥 Fire TV Stick
 
 Works on Fire OS (Android based). Tested on a Fire TV Stick Lite with Fire OS 7. Sticks running Amazon's Vega OS do not run APKs.
@@ -103,5 +172,5 @@ From 1.13.0 on, Nyx updates itself over the internet, like on Samsung TVs. Only 
 
 ---
 
-<sub>Apps2Samsung and TV Installer are independent community projects, not made by Nyx or Samsung.
+<sub>Apps2Samsung, TV Installer and webOS Dev Manager are independent community projects, not made by Nyx, Samsung or LG.
 Nyx is a player: it does not provide, host or sell any content.</sub>

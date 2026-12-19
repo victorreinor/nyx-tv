@@ -1,10 +1,11 @@
 <p align="center">
-  <img src="docs/banner.svg" alt="Nyx — IPTV for Samsung TVs and Fire TV Stick, made for the night" width="100%">
+  <img src="docs/banner.svg" alt="Nyx — IPTV for Samsung TVs, LG TVs and Fire TV Stick, made for the night" width="100%">
 </p>
 
 <p align="center">
   <img alt="version" src="https://img.shields.io/badge/version-1.14.0-8e7bff?style=flat-square">
   <img alt="Samsung Tizen" src="https://img.shields.io/badge/Samsung%20Tizen-6.0%2B-1428a0?style=flat-square">
+  <img alt="LG webOS" src="https://img.shields.io/badge/LG%20webOS-5%2B-a50034?style=flat-square">
   <img alt="Fire TV" src="https://img.shields.io/badge/Fire%20TV-Fire%20OS%207-ff9900?style=flat-square">
   <img alt="SolidJS" src="https://img.shields.io/badge/SolidJS-1.9-2c4f7c?style=flat-square">
   <img alt="Bun" src="https://img.shields.io/badge/Bun-1.3-fbf0df?style=flat-square&labelColor=14151a">
@@ -26,7 +27,7 @@
 
 ## 🌙 What is Nyx?
 
-**Nyx** is an IPTV player for Samsung Smart TVs (Tizen) and Amazon Fire TV Stick, designed for the couch at night:
+**Nyx** is an IPTV player for Samsung Smart TVs (Tizen), LG Smart TVs (webOS) and Amazon Fire TV Stick, designed for the couch at night:
 a dark interface that never flashes white, focus you can see from three meters away,
 and an app that stays fast on an entry-level TV.
 
@@ -78,6 +79,15 @@ a free community app for Android or computer that sends Nyx to the TV over Wi‑
 3. In Apps2Samsung: pick your TV → **Nyx** (*IPTV & Live TV*) → **Install**.
 
 👉 **[Step-by-step guide, updates and troubleshooting](docs/INSTALL.md)**
+
+## 📺 Install on an LG TV (webOS 5+)
+
+Tested on an LG running webOS 25. LG has no store for outside apps, so Nyx goes in through the TV's **Developer Mode**, from a computer on the same Wi‑Fi (about 15 minutes, once):
+
+1. Create a free account at [webostv.developer.lge.com](https://webostv.developer.lge.com), install the **Developer Mode** app on the TV and turn on *Dev Mode Status* and *Key Server*.
+2. On the computer (with Node.js), register the TV with the TV's IP and passphrase, then install [`nyx.ipk`](https://github.com/victorreinor/nyx-tv/releases/latest/download/nyx.ipk) with `ares-install`.
+
+👉 **[Step-by-step guide, updates and troubleshooting](docs/INSTALL.md#-lg-tv-webos)**
 
 ## 🔥 Install on a Fire TV Stick
 

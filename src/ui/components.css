@@ -159,6 +159,7 @@
 .colorkey--green { background: var(--green); }
 .colorkey--yellow { background: var(--yellow); }
 .colorkey--blue { background: var(--blue); }
+.colorkey--inline { vertical-align: -3px; margin-right: 8px; }
 
 /* ---------- campo de texto (formulários usam o teclado nativo da TV) ---------- */
 .field { display: grid; gap: 8px; }

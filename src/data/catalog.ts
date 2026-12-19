@@ -1,7 +1,7 @@
 // Catálogo em memória dentro do worker: listas ordenadas em cache, páginas keyset,
 // grade por janela e busca. A UI só recebe CardItem/ChannelRow de cada página.
 import { programsInRange } from './epg';
-import { displayTitle, searchKey, tmdbImage, versionTags } from './normalize';
+import { displayCategory, displayTitle, searchKey, tmdbImage, versionTags } from './normalize';
 import { compareBy, keysetPage, type SortSpec } from './paging';
 import { rankMatches } from './search';
 import type {
@@ -219,9 +219,9 @@ export class Catalog {
 
   /** Categorias para navegar (sem as ocultas e, se ativo, sem adultas). */
   categoriesOf(kind: Kind, includeHidden = false): Category[] {
-    return this.categories.filter(
-      (c) => c.kind === kind && c.count > 0 && !(this.filters.hideAdult && c.adult) && (includeHidden || !this.hidden.has(c.id)),
-    );
+    return this.categories
+      .filter((c) => c.kind === kind && c.count > 0 && !(this.filters.hideAdult && c.adult) && (includeHidden || !this.hidden.has(c.id)))
+      .map((c) => (kind === 'live' ? { ...c, name: displayCategory(c.name) } : c));
   }
 
   private source(kind: Kind): Item[] {

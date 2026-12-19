@@ -19,11 +19,16 @@ Produto/visão: [README.md](README.md) · próximos passos: [ROADMAP.md](ROADMAP
 | `./scripts/tv.sh [--seed] [--report]` | build → assina → instala → abre na TV (`TV_IP`, padrão 192.168.15.15) |
 | `bun run report` | recebe logs/erros/memória da TV (build com `--report`) em `tools/.reports/nyx.jsonl` |
 | `bun scripts/shot.ts <pasta> [teclas…]` | Chrome headless: aperta teclas e salva capturas (`URL`, `SHOT_PROFILE`, `WAIT_MS`) |
+| `bun scripts/webos.ts [--install]` | pacote `.ipk` da **TV LG (webOS)** em `.build/webos/` (`--install` instala pelo `ares-install`). Guia: seção TV LG de `docs/INSTALAR.md` |
 | `bun run release patch\|minor\|major` | sobe versão, escreve CHANGELOG, commit + tag (depois `git push --follow-tags`) |
 | `bun run wgt` | `.build/release/nyx.wgt` **sem assinatura** (o que vai para o release do GitHub; o instalador de celular/PC assina para a TV de quem instala) + `.build/pages` (atualização sem cabo, mesmo build) |
 | `bun tools/update-server.ts` | serve `.build/pages` (ou `PAGES_DIR`) em `:8791` para testar a atualização na TV (`UPDATE_URL=http://<mac>:8791/update/ ./scripts/tv.sh`) |
 
 Teclas no navegador: setas, Enter=OK, Esc/Backspace=Voltar, F1–F4=vermelha/verde/amarela/azul, PageUp/Down=CH▲▼.
+
+## LG (webOS)
+
+Mesmo app, sem casca: toca pelo `<video>` (o caminho do Mac) e `isWebOS` (`VITE_PLATFORM=webos`, decidido no build) só liga Voltar=461, o salto nativo (`player.seek`) e o worker por `blob:` (`webos/shim/webos.js`). O `<video>` da LG não dispara `timeupdate`/`playing`/`waiting`: `attachVideoElement` (`engine.ts`) tem um relógio de 400 ms que lê o `currentTime` e supre esses eventos (sem ele a tela fica em "Carregando" com o vídeo tocando). O ponteiro do Magic Remote (clique) e a roda viram setas + OK em `webos/shim/webos.js`. **Atualização sem cabo:** canal próprio `.build/pages/webos/` (`scripts/pages-webos.ts`, publicado pelo `release.yml`; `shellHash('webos')` = `index.html`, `webos/appinfo.json`, `webos/shim`, `public/`, `src/boot`); mexeu na casca = reinstalar o `.ipk`. Testar: `UPDATE_URL=http://<mac>:8791/webos/ bun scripts/webos.ts --install` + versão nova no `package.json` sem commit + `UPDATE_URL=… bun scripts/pages-webos.ts` + `bun tools/update-server.ts` (testado na LG 50UT8050, webOS 25 / Chromium 120: baixa, aplica e volta de versão quebrada). Debug sem cabo: `ares-inspect --device lg --app app.nyx.tv` abre o DevTools remoto (CDP em `:9998`). Lista pré-cadastrada: `XC_HOST/XC_USER/XC_PASS` (e `TMDB_KEY`) no ambiente de `scripts/webos.ts`. Falta na LG: faixas de áudio/legenda e Smart Hub Preview. Não afeta Samsung nem Fire TV.
 
 ## Regras que não podem quebrar (quebrou = não funciona na TV)
 
@@ -97,7 +102,7 @@ A maioria das versões **não** precisa de APK novo: o `release.yml` publica o c
 | `src/player/quality.ts` | escolha de qualidade + `StallMonitor` (troca automática). Puro, testado |
 | `src/screens/*` | uma tela por arquivo |
 | `src/ui/*` | design system: `tokens.css`, `components.css`, `screens.css`, `Rail`, `VGrid`, `controls`, `cards`, `overlays`, `Keyboard` |
-| `site/` + `scripts/site.ts` | página do projeto na raiz do GitHub Pages (pt-BR e `/en/`), gerada no release junto com a atualização. CSS moderno (não roda na TV). Ver antes: `bun scripts/site.ts` → `.build/site`. `/instalar/` e `/en/install/` saem de `docs/INSTALAR.md` e `INSTALL.md`. APK novo do Fire TV = trocar `APK` no `site.ts` e o link nos dois guias (o teste cobra) |
+| `site/` + `scripts/site.ts` | página do projeto na raiz do GitHub Pages (pt-BR e `/en/`), gerada no release junto com a atualização. CSS moderno (não roda na TV). Ver antes: `bun scripts/site.ts` → `.build/site`. `/instalar/` e `/en/install/` saem de `docs/INSTALAR.md` e `INSTALL.md`. APK novo do Fire TV = trocar `APK` no `site.ts` e o link nos dois guias (o teste cobra). O `nyx.ipk` da LG sai no release (`release.yml`) e o site/guias linkam `releases/latest/download/nyx.ipk` |
 | `tools/diag/` | app de diagnóstico que mediu a TV (base das decisões) |
 | `tools/demo-server.ts` | Xtream fictício |
 | `tizen/config.xml` | manifesto (privilégios, id `NyxTvApp01.Nyx`). A versão é sobrescrita pelo `package.json` no deploy |

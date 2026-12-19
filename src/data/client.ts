@@ -1,6 +1,6 @@
 // Cliente RPC do worker de dados (thread principal). Tipado a partir da própria API do worker.
 import { unwrap } from 'solid-js/store';
-import { isFireTv } from '../app/platform';
+import { isFireTv, isWebOS } from '../app/platform';
 import type { Api } from './worker';
 import type { WorkerEvent } from './types';
 
@@ -8,7 +8,7 @@ type Result<K extends keyof Api> = Api[K] extends (...a: any[]) => infer R ? (R 
 
 // No build, o carregador (src/boot/loader.ts) diz de onde vem o worker: pacote ou versão baixada.
 // Uma casca (Fire TV, android/shim) pode trocar o endereço por um que a WebView dela aceite.
-const platformUrl = (url: string): string => (isFireTv && (window as any).NyxWorkerUrl ? (window as any).NyxWorkerUrl(url) : url);
+const platformUrl = (url: string): string => ((isFireTv || isWebOS) && (window as any).NyxWorkerUrl ? (window as any).NyxWorkerUrl(url) : url);
 const worker = import.meta.env.DEV
   ? new Worker('/src/data/worker.ts', { type: 'module' })
   : new Worker(platformUrl(window.NyxBoot ? window.NyxBoot.workerUrl : 'worker.js'));

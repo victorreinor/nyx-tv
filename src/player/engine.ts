@@ -2,7 +2,7 @@
 // <video> HTML5 no navegador do Mac (só para desenvolver a interface).
 //
 // É um singleton porque o AVPlay é um só. A camada <object> fica fixa no App (VideoLayer).
-import { isFireTv } from '../app/platform';
+import { isFireTv, isWebOS } from '../app/platform';
 import { createSignal } from 'solid-js';
 
 export interface EngineEvents {
@@ -150,15 +150,41 @@ function begin(): () => void {
   return end;
 }
 
-/** Chamado pela camada de vídeo do App (no Mac é um <video>; na TV, o <object> do AVPlay). */
+let videoPollTimer: ReturnType<typeof setInterval> | undefined;
+
+/** Chamado pela camada de vídeo do App (no Mac e na LG é um <video>; na Samsung, o <object> do AVPlay). */
 export function attachVideoElement(el: HTMLVideoElement | undefined) {
   video = el;
+  clearInterval(videoPollTimer);
   if (!el) return;
   el.onwaiting = () => events.onBuffering();
   el.onplaying = () => events.onPlaying();
   el.ontimeupdate = () => events.onTime(el.currentTime * 1000);
   el.onended = () => events.onEnd();
   el.onerror = () => events.onError(el.error ? `media error ${el.error.code}` : 'media error');
+
+  // Algum navegador embutido de TV não dispara timeupdate/playing/waiting do <video> (visto na LG,
+  // Chrome 120): o vídeo toca e o tempo anda, mas a UI nunca sai de "carregando" pois nenhum evento
+  // chega. Este relógio lê o tempo direto e supre o evento que não veio, sem mexer no caminho do AVPlay.
+  let lastT = -1;
+  let lastAdvance = Date.now();
+  let wasAdvancing = false;
+  videoPollTimer = setInterval(() => {
+    if (el.paused) return;
+    const t = el.currentTime;
+    if (t !== lastT) {
+      lastT = t;
+      lastAdvance = Date.now();
+      if (!wasAdvancing) {
+        wasAdvancing = true;
+        events.onPlaying();
+      }
+      events.onTime(t * 1000);
+    } else if (wasAdvancing && Date.now() - lastAdvance > 1500) {
+      wasAdvancing = false;
+      events.onBuffering();
+    }
+  }, 400);
 }
 
 export const player = {
@@ -264,6 +290,10 @@ export const player = {
    * tocando segura a TV). No Fire TV é o contrário: reabrir faz o provedor contar a conexão anterior.
    */
   seek(ms: number): boolean {
+    if (isWebOS && video) {
+      video.currentTime = ms / 1000; // o <video> da LG salta sem reabrir o stream
+      return true;
+    }
     const av = avplay();
     if (!isFireTv || !av) return false;
     const done = () => undefined;
