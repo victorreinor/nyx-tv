@@ -4,6 +4,11 @@ Versões seguem [SemVer](https://semver.org/lang/pt-BR/): **correção** sobe o 
 **funcionalidade** sobe o do meio (1.1.0), **mudança grande** sobe o primeiro (2.0.0).
 Gerado por `bun run release patch|minor|major`.
 
+## [1.14.0] — 2026-12-19
+
+### Novidades
+- próximo episódio automático, aprende o ponto por série e passa com barra de 4 s
+
 ## [1.13.3] — 2026-12-13
 
 ### Outros
