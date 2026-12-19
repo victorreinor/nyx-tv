@@ -163,7 +163,11 @@ object.video-layer { background: transparent; }
 .settings__subtitle { margin-top: 16px; }
 .settings__inline { grid-template-columns: repeat(6, auto); grid-auto-flow: row; justify-content: start; }
 .settings__inline .option { min-height: 60px; padding: 10px 20px; }
-.player__next-btn { position: absolute; z-index: 4; right: var(--safe-x); bottom: 200px; }
+.player__next-btn { position: absolute; z-index: 4; right: var(--safe-x); bottom: 200px; overflow: hidden; }
+/* barra do automático: enche com transform (scaleX) em AUTO_NEXT_S, sem medir layout */
+.player__next-fill { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: rgba(255, 255, 255, 0.38); transform-origin: left center; transform: scaleX(0); animation: next-fill 4s linear forwards; }
+@keyframes next-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.player__next-btn > span, .player__next-btn > svg { position: relative; }
 
 /* tela cheia: a página fica transparente para o vídeo (camada de baixo) aparecer */
 html.is-playing { background: transparent; }

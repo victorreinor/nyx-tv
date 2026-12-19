@@ -63,6 +63,7 @@ export const ptBR = {
   'player.savedForChannel': 'A escolha fica salva para este canal.',
   'player.next': 'A seguir',
   'player.nextEpisode': 'Próximo episódio em {n}s',
+  'player.nextSeason': 'Próxima temporada em {n}s',
   'player.chHint': 'CH ▲▼ troca de canal · OK: lista de canais · amarelo: opções',
   'player.chHint.fire': '▲▼ troca de canal · OK: lista de canais · ☰: opções',
   'player.vodHint': '◀ ▶ volta/avança · OK pausa · amarelo: opções',
@@ -162,6 +163,8 @@ export const ptBR = {
   'parental.changed': 'PIN alterado',
 
   'player.settings.quality': 'Qualidade padrão dos canais',
+  'player.settings.autoNext': 'Passar para o próximo sozinho',
+  'player.settings.autoNextHint': 'O Nyx aprende quando você costuma apertar o botão em cada série e passa sozinho, com uma barra enchendo. Voltar cancela.',
   'player.settings.autoHint': 'Desce para uma qualidade menor quando o canal demora a abrir ou trava.',
   'player.settings.format': 'Formato do fluxo ao vivo',
   'player.settings.ts': 'TS (menor atraso)',

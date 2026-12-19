@@ -7,6 +7,7 @@ import { fmtClock, fmtDuration, fmtTime, type MessageKey, t } from '../app/i18n'
 import type { KeyName } from '../app/keys';
 import { back, type Media, replace } from '../app/router';
 import { setSetting, settings } from '../app/settings';
+import { learnedNextLeft, recordNextPress } from '../app/nextEpisodeStore';
 import { saveProgress as storeProgress } from '../app/progress';
 import { setLastChannel, toast, toggleFav } from '../app/state';
 import { checkHealth, healthLine } from '../app/health';
@@ -14,6 +15,7 @@ import type { HealthReport } from '../data/types';
 import { episodeName } from '../data/normalize';
 import { isFireTv } from '../app/platform';
 import { isStarted, WATCHED } from '../data/user';
+import { AUTO_NEXT_S, autoNextActive, autoStartLeft } from '../player/nextEpisode';
 import { type Aspect, ASPECTS, FULL, player, type Tracks } from '../player/engine';
 import { SLEEP_OPTIONS, setSleepTimer, sleepAt, sleepChoice } from '../player/sleep';
 import { VGrid } from '../ui/VGrid';
@@ -158,6 +160,7 @@ export function Player(props: { media: Media }) {
 
   let overlayTimer: ReturnType<typeof setTimeout> | undefined;
   let nextTimer: ReturnType<typeof setInterval> | undefined;
+  let autoTimer: ReturnType<typeof setTimeout> | undefined;
   let watchdog: ReturnType<typeof setInterval> | undefined;
 
   function showOverlay() {
@@ -565,6 +568,10 @@ export function Player(props: { media: Media }) {
       }
       return true;
     }
+    if (autoNextOn() && k === 'back') {
+      setAutoOff(true);
+      return true;
+    }
     if (seekTarget() !== null) {
       if (k === 'left' || k === 'rw') seekBy(-1, k === 'rw' ? 30 : 10);
       else if (k === 'right' || k === 'ff') seekBy(1, k === 'ff' ? 30 : 10);
@@ -587,6 +594,8 @@ export function Player(props: { media: Media }) {
       return true;
     }
     if (k === 'enter' && showNextCta()) {
+      // apertou por conta própria (não durante a barra): o Nyx aprende o ponto desta série
+      if (!autoNextOn() && m.kind === 'episode') recordNextPress(m.seriesId, (dur() - pos()) / 1000, settings.nextEpisodeAt);
       playNextEpisode();
       return true;
     }
@@ -738,6 +747,7 @@ export function Player(props: { media: Media }) {
     disposed = true;
     clearTimeout(overlayTimer);
     clearInterval(nextTimer);
+    clearTimeout(autoTimer);
     clearInterval(watchdog);
     clearTimeout(zapTimer);
     clearTimeout(subTimer);
@@ -765,6 +775,26 @@ export function Player(props: { media: Media }) {
     if (m.kind !== 'episode' || !m.episodes[epIndex() + 1] || !settings.nextEpisodeAt || !dur() || nextIn() > 0) return false;
     const left = (dur() - pos()) / 1000;
     return left > 0 && left <= settings.nextEpisodeAt;
+  };
+  // Próximo automático: a barra enche no botão no ponto aprendido nesta série e passa sozinho (ver player/nextEpisode.ts)
+  const autoStart = m.kind === 'episode' && settings.autoNext ? autoStartLeft(learnedNextLeft(m.seriesId), settings.nextEpisodeAt) : null;
+  /** Voltar durante a barra: este episódio não passa sozinho. */
+  const [autoOff, setAutoOff] = createSignal(false);
+  const autoNextOn = createMemo(() => {
+    if (autoStart === null || autoOff() || !showNextCta() || epsOpen() || panel() || !!guide() || paused() || seekTarget() !== null || status() !== 'playing') return false;
+    return autoNextActive((dur() - pos()) / 1000, autoStart);
+  });
+  createEffect(
+    on(autoNextOn, (on_) => {
+      clearTimeout(autoTimer);
+      if (on_) autoTimer = setTimeout(() => !disposed && playNextEpisode(), AUTO_NEXT_S * 1000);
+    }),
+  );
+  /** O próximo episódio é de outra temporada (acabou a temporada atual). */
+  const newSeasonNext = () => {
+    const nx = m.kind === 'episode' ? m.episodes[epIndex() + 1] : null;
+    const cur = episode();
+    return !!nx && !!cur && nx.season !== cur.season;
   };
   const shownPos = () => (seekTarget() !== null ? seekTarget()! : pos());
   const seekDelta = () => (seekTarget() !== null ? (seekTarget()! - pos()) / 1000 : 0);
@@ -971,6 +1001,9 @@ export function Player(props: { media: Media }) {
 
       <Show when={showNextCta() && !epsOpen()}>
         <div class="player__next-btn btn btn--primary is-focused">
+          <Show when={autoNextOn()}>
+            <div class="player__next-fill" style={{ 'animation-duration': AUTO_NEXT_S + 's' }} />
+          </Show>
           <span>{t('player.nextEpisodeBtn')}</span>
           <Icon name="next" size={26} />
         </div>
@@ -978,7 +1011,7 @@ export function Player(props: { media: Media }) {
 
       <Show when={nextIn() > 0 && m.kind === 'episode'}>
         <div class="player__next stack g12">
-          <span class="t-micro c-ring">{t('player.nextEpisode', { n: nextIn() })}</span>
+          <span class="t-micro c-ring">{t(newSeasonNext() ? 'player.nextSeason' : 'player.nextEpisode', { n: nextIn() })}</span>
           <span class="t-card">
             {(() => {
               const nx = m.kind === 'episode' ? m.episodes[epIndex() + 1] : null;

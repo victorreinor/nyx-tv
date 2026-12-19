@@ -64,6 +64,7 @@ export const en: Record<MessageKey, string> = {
   'player.savedForChannel': 'Your choice is saved for this channel.',
   'player.next': 'Up next',
   'player.nextEpisode': 'Next episode in {n}s',
+  'player.nextSeason': 'Next season in {n}s',
   'player.chHint': 'CH ▲▼ change channel · OK: channel list · yellow: options',
   'player.chHint.fire': '▲▼ change channel · OK: channel list · ☰: options',
   'player.vodHint': '◀ ▶ rewind/forward · OK pauses · yellow: options',
@@ -163,6 +164,8 @@ export const en: Record<MessageKey, string> = {
   'parental.changed': 'PIN changed',
 
   'player.settings.quality': 'Default channel quality',
+  'player.settings.autoNext': 'Go to the next one automatically',
+  'player.settings.autoNextHint': 'Nyx learns when you usually press the button in each series and moves on by itself, with a filling bar. Back cancels.',
   'player.settings.autoHint': 'Drops to a lower quality when a channel is slow to start or stalls.',
   'player.settings.format': 'Live stream format',
   'player.settings.ts': 'TS (lower delay)',

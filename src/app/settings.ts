@@ -27,6 +27,8 @@ export interface Settings {
   buffer: number;
   /** Segundos antes do fim em que aparece o botão "Próximo episódio" (0 = desligado). */
   nextEpisodeAt: number;
+  /** Passa sozinho para o próximo episódio no ponto em que a pessoa costuma apertar (aprende por série). */
+  autoNext: boolean;
   playlists: PlaylistConfig[];
   activePlaylist: string | null;
   recentSearches: string[];
@@ -56,6 +58,7 @@ const defaults: Settings = {
   aspect: 'fit',
   buffer: 0,
   nextEpisodeAt: 60,
+  autoNext: true,
   playlists: [],
   activePlaylist: null,
   recentSearches: [],

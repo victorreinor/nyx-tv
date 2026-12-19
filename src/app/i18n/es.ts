@@ -64,6 +64,7 @@ export const es: Record<MessageKey, string> = {
   'player.savedForChannel': 'La elección se guarda para este canal.',
   'player.next': 'A continuación',
   'player.nextEpisode': 'Siguiente episodio en {n}s',
+  'player.nextSeason': 'Siguiente temporada en {n}s',
   'player.chHint': 'CH ▲▼ cambia de canal · OK: lista de canales · amarillo: opciones',
   'player.chHint.fire': '▲▼ cambia de canal · OK: lista de canales · ☰: opciones',
   'player.vodHint': '◀ ▶ retrocede/avanza · OK pausa · amarillo: opciones',
@@ -163,6 +164,8 @@ export const es: Record<MessageKey, string> = {
   'parental.changed': 'PIN cambiado',
 
   'player.settings.quality': 'Calidad predeterminada de los canales',
+  'player.settings.autoNext': 'Pasar al siguiente solo',
+  'player.settings.autoNextHint': 'Nyx aprende cuándo sueles pulsar el botón en cada serie y pasa solo, con una barra que se llena. Atrás lo cancela.',
   'player.settings.autoHint': 'Baja a una calidad menor cuando el canal tarda en abrir o se traba.',
   'player.settings.format': 'Formato de la transmisión en vivo',
   'player.settings.ts': 'TS (menor retraso)',

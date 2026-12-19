@@ -4,6 +4,7 @@ import { call } from '../data/client';
 import type { Category, Kind, PlaylistConfig } from '../data/types';
 import { FocusZone, useList } from '../app/focus';
 import { fmtAgo, fmtDay, LOCALES, type MessageKey, t } from '../app/i18n';
+import { forgetNextPatterns } from '../app/nextEpisodeStore';
 import { dropPendingProgress } from '../app/progress';
 import { go, reset } from '../app/router';
 import { type QualityPref, removePlaylistSetting, setSetting, settings } from '../app/settings';
@@ -264,6 +265,7 @@ function PlayerPanel() {
   ];
   const other = (): OptionItem[] => [
     { id: 'auto-switch', label: t('player.autoSwitch'), hint: t('player.settings.autoHint'), right: () => <Toggle on={settings.autoQuality} /> },
+    { id: 'auto-next', label: t('player.settings.autoNext'), hint: t('player.settings.autoNextHint'), right: () => <Toggle on={settings.autoNext} /> },
     { id: 'format', label: t('player.settings.format'), hint: settings.streamFormat === 'ts' ? t('player.settings.ts') : t('player.settings.hls') },
     { id: 'aspect', label: t('player.aspect'), hint: `${t(('player.aspect.' + settings.aspect) as MessageKey)} · ${t('player.aspect.hint')}` },
   ];
@@ -293,6 +295,7 @@ function PlayerPanel() {
         items={other}
         onSelect={(id) => {
           if (id === 'auto-switch') setSetting('autoQuality', !settings.autoQuality);
+          else if (id === 'auto-next') setSetting('autoNext', !settings.autoNext);
           else if (id === 'aspect') setSetting('aspect', ASPECTS[(ASPECTS.indexOf(settings.aspect) + 1) % ASPECTS.length]);
           else setSetting('streamFormat', settings.streamFormat === 'ts' ? 'm3u8' : 'ts');
         }}
@@ -426,6 +429,7 @@ function HistoryPanel() {
     }
     setConfirm(null);
     if (id !== 'channels') dropPendingProgress();
+    if (id === 'episode' || id === 'all') forgetNextPatterns();
     call('clearHistory', id as 'movie' | 'episode' | 'channels' | 'all').then(() => {
       toast(t('history.cleared'));
       setDataVersion(dataVersion() + 1);
