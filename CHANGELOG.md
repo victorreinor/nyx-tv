@@ -4,6 +4,14 @@ Versões seguem [SemVer](https://semver.org/lang/pt-BR/): **correção** sobe o 
 **funcionalidade** sobe o do meio (1.1.0), **mudança grande** sobe o primeiro (2.0.0).
 Gerado por `bun run release patch|minor|major`.
 
+## [1.16.0] — 2026-12-20
+
+### Novidades
+- player reconecta sozinho e trata fim falso e erros, com sintonia por número, tecla 0 e legenda automática
+
+### Correções
+- abertura de filme 4K e retomada mais robustas, e Continuar assistindo da Home expira em 30 dias
+
 ## [1.15.0] — 2026-12-19
 
 ### Novidades
