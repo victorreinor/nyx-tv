@@ -18,6 +18,7 @@ import { isStarted, WATCHED } from '../data/user';
 import { AUTO_NEXT_S, autoNextActive, autoStartLeft } from '../player/nextEpisode';
 import { type Aspect, ASPECTS, FULL, player, type Tracks } from '../player/engine';
 import { SLEEP_OPTIONS, setSleepTimer, sleepAt, sleepChoice } from '../player/sleep';
+import { vodOpenVerdict } from '../player/vodOpen';
 import { VGrid } from '../ui/VGrid';
 import { Rail } from '../ui/Rail';
 import { EPISODE, WideCard } from '../ui/cards';
@@ -48,8 +49,6 @@ const OVERLAY_MS = 5000;
 const NEXT_EPISODE_S = 8;
 /** Seta apertada de novo antes disso = seta segurada (acelera os saltos). */
 const SEEK_REPEAT_MS = 350;
-/** Filme/episódio grande pode demorar para começar no AVPlay; canal ao vivo usa o StallMonitor. */
-const VOD_STARTUP_MS = 25000;
 /** CH▲▼ seguidos: só sintoniza quando para de apertar. */
 const ZAP_MS = 700;
 /** Filme/episódio carregando no meio da reprodução por mais que isso: mostra erro com "tentar de novo". */
@@ -533,11 +532,11 @@ export function Player(props: { media: Media }) {
     setLanding(target);
     setStatus('loading');
     vodRetries = 0;
-    if (player.seek(target)) {
-      // o limite para abrir conta a partir do salto, senão o vigia reabre um vídeo aberto há tempo
-      vodOpenedAt = lastAdvanceAt = Date.now();
-      return;
-    }
+    // o limite para abrir conta a partir do salto, senão o vigia reabre um vídeo aberto há tempo
+    // (nos dois caminhos: reabrir no ponto também começa do zero, e o 1º salto depois de um tempo
+    // assistindo abria o filme duas vezes e gastava a repetição automática)
+    vodOpenedAt = lastAdvanceAt = Date.now();
+    if (player.seek(target)) return;
     requestAnimationFrame(() =>
       setTimeout(() => {
         if (disposed) return;
@@ -616,6 +615,7 @@ export function Player(props: { media: Media }) {
       else {
         const at = landing() !== null ? landing()! : pos();
         setLanding(null);
+        vodRetries = 0; // OK é uma nova tentativa do usuário: vale de novo a repetição automática
         openVod(at / 1000);
       }
       return true;
@@ -725,7 +725,9 @@ export function Player(props: { media: Media }) {
       if (status() === 'error') return;
       if (m.kind !== 'live') {
         // abrindo (início ou salto, que reabre no ponto): tenta de novo 1× sozinho, depois erro
-        if (status() === 'loading' && vodOpenedAt && Date.now() - vodOpenedAt > VOD_STARTUP_MS + bufferMs) retryVod();
+        const openVerdict = status() === 'loading' && vodOpenedAt ? vodOpenVerdict({ elapsedMs: Date.now() - vodOpenedAt, bufferMs, preparing: player.isPreparing(), retries: vodRetries }) : 'wait';
+        if (openVerdict === 'retry') retryVod();
+        else if (openVerdict === 'error') setStatus('error');
         else if (status() === 'buffering' && waitSec() > VOD_STALL_S + settings.buffer) setStatus('error');
         else if (status() === 'playing' && !paused() && seekTarget() === null && lastAdvanceAt && Date.now() - lastAdvanceAt > SILENT_STALL_MS) {
           // diz que toca, mas o tempo não anda: mostra que está carregando (e o limite de 30 s vale)

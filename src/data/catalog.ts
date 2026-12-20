@@ -22,7 +22,7 @@ import type {
   Stats,
 } from './types';
 import type { NewEpisodes } from './newEpisodes';
-import { isStarted, WATCHED, type UserStore } from './user';
+import { isRecentForHome, isStarted, WATCHED, type UserStore } from './user';
 
 type Item = Channel | Movie | Series;
 
@@ -454,10 +454,12 @@ export class Catalog {
     return { live, movies, series, total: live.length + movies.length + series.length, ms: Date.now() - t0 };
   }
 
-  continueItems(limit: number): CardItem[] {
+  /** Início e Smart Hub: só o que foi assistido nos últimos `CONTINUE_HOME_TTL_MS` (30 dias). */
+  continueItems(limit: number, now = Date.now()): CardItem[] {
     const out: CardItem[] = [];
     for (const p of this.user.recentProgress()) {
       if (out.length >= limit) break;
+      if (!isRecentForHome(p, now)) continue;
       const pct = p.duration ? p.position / p.duration : 0;
       if (p.kind === 'movie') {
         const m = this.movieById.get(Number(p.id));

@@ -24,6 +24,23 @@ export const WATCHED = 0.92;
 /** Ou começou por tempo: 30 s já entra no "continuar assistindo" (3% de um filme de 2 h seriam 3,6 min). */
 export const STARTED_S = 30;
 
+/**
+ * Quanto tempo um item fica no "Continuar assistindo" do Início e do Smart Hub depois da última vez
+ * que você assistiu. Passou disso, sai de lá (não some: segue na aba "Continuar" do catálogo e nos
+ * favoritos), senão um filme largado há meses ficava no topo para sempre.
+ */
+export const CONTINUE_HOME_TTL_MS = 30 * 24 * 3600 * 1000;
+
+/** Relógio da TV antes disso = nunca acertado (TV sem internet volta a 1970/2020): não dá para julgar idade. */
+const CLOCK_SANE_AFTER = Date.UTC(2024, 0, 1);
+
+export function isRecentForHome(p: { updatedAt: number }, now = Date.now()): boolean {
+  // defensivo: relógio errado ou data inválida nunca esvazia o Início (melhor mostrar a mais do que sumir tudo)
+  if (!isFinite(now) || now < CLOCK_SANE_AFTER) return true;
+  if (!p.updatedAt || !isFinite(p.updatedAt) || p.updatedAt > now) return true;
+  return now - p.updatedAt <= CONTINUE_HOME_TTL_MS;
+}
+
 export function isStarted(p: { position: number; duration: number }): boolean {
   return p.position >= STARTED_S || (!!p.duration && p.position / p.duration >= STARTED);
 }

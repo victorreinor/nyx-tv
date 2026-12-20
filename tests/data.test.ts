@@ -6,7 +6,7 @@ import { compareBy, keysetPage, type SortSpec } from '../src/data/paging';
 import { rankMatches } from '../src/data/search';
 import { fingerprint, hashText } from '../src/data/store';
 import { tmdbExpired } from '../src/data/tmdb';
-import { isStarted, UserStore } from '../src/data/user';
+import { isRecentForHome, isStarted, UserStore } from '../src/data/user';
 import { groupChannels, mapCategories, mapMovies } from '../src/data/xtream';
 
 describe('normalize', () => {
@@ -332,6 +332,7 @@ describe('novos episódios', () => {
 });
 
 describe('continuar assistindo e assistidos', () => {
+  const T = Date.now() - 1000 * 3600; // recente: o Início só mostra o que foi visto nos últimos 30 dias
   const ep = (id: string, season: number, episode: number, position: number, updatedAt: number, next?: boolean) => ({
     key: 'e:' + id, kind: 'episode' as const, id, seriesId: 1, season, episode, position, duration: 2400, updatedAt, title: 'Dark', image: '',
     next: next ? { id: String(Number(id) + 1), season, episode: episode + 1, ext: 'mp4', title: '' } : undefined,
@@ -350,8 +351,8 @@ describe('continuar assistindo e assistidos', () => {
 
   test('abrir o próximo episódio e sair em segundos não tira a série da lista', async () => {
     const { user, cat } = await setup();
-    await user.saveProgress(ep('10', 1, 3, 1200, 1000), true); // na metade do E3
-    await user.saveProgress(ep('11', 1, 4, 5, 2000), true); // abriu o E4 e saiu em 5 s
+    await user.saveProgress(ep('10', 1, 3, 1200, T + 1000), true); // na metade do E3
+    await user.saveProgress(ep('11', 1, 4, 5, T + 2000), true); // abriu o E4 e saiu em 5 s
     expect(cat.home().continueItems.map((c) => c.sub!.split(' · ')[0])).toEqual(['T1 E3']);
     expect(cat.page('series', 'continue', 'added', null, 20).items.map((c) => c.id)).toEqual(['1']);
     expect(cat.card('series', cat.seriesById.get(1)!).tag).toBe('1|3');
@@ -359,15 +360,15 @@ describe('continuar assistindo e assistidos', () => {
 
   test('terminou o episódio: continua no próximo, mesmo com o seguinte aberto por segundos', async () => {
     const { user, cat } = await setup();
-    await user.saveProgress(ep('10', 1, 3, 2390, 1000, true), true);
-    await user.saveProgress(ep('11', 1, 4, 3, 2000), true);
+    await user.saveProgress(ep('10', 1, 3, 2390, T + 1000, true), true);
+    await user.saveProgress(ep('11', 1, 4, 3, T + 2000), true);
     const c = cat.home().continueItems[0];
     expect(c.resume).toMatchObject({ episodeId: '11', season: 1, episode: 4, position: 0 });
   });
 
   test('sem duração (o player não informou) aparece nas abas também', async () => {
     const { user, cat } = await setup();
-    await user.saveProgress({ key: 'm:50', kind: 'movie', id: '50', position: 600, duration: 0, updatedAt: 1000, title: 'Duna', image: '' }, true);
+    await user.saveProgress({ key: 'm:50', kind: 'movie', id: '50', position: 600, duration: 0, updatedAt: T + 1000, title: 'Duna', image: '' }, true);
     expect(cat.home().continueItems.map((c) => c.id)).toEqual(['50']);
     expect(cat.page('movie', 'continue', 'added', null, 20).items.map((c) => c.id)).toEqual(['50']);
     expect(cat.page('movie', 'watched', 'added', null, 20).items).toEqual([]);
@@ -375,8 +376,8 @@ describe('continuar assistindo e assistidos', () => {
 
   test('provedor trocou os ids: o progresso acha o filme e a série pelo título', async () => {
     const { user, cat } = await setup();
-    await user.saveProgress({ key: 'm:9', kind: 'movie', id: '9', position: 600, duration: 7200, updatedAt: 1000, title: 'Duna', image: '' }, true);
-    await user.saveProgress({ ...ep('10', 1, 3, 1200, 2000), seriesId: 77 }, true);
+    await user.saveProgress({ key: 'm:9', kind: 'movie', id: '9', position: 600, duration: 7200, updatedAt: T + 1000, title: 'Duna', image: '' }, true);
+    await user.saveProgress({ ...ep('10', 1, 3, 1200, T + 2000), seriesId: 77 }, true);
     const { mapSeries } = await import('../src/data/xtream');
     // nova sincronização com os ids de hoje
     cat.setCatalog({ channels: [], movies: mapMovies([{ stream_id: 50, name: 'Duna', category_id: 2 }], new Set()), series: mapSeries([{ series_id: 1, name: 'Dark', last_modified: 1, category_id: 1 }], new Set()), categories: [], at: 2 });
@@ -385,7 +386,35 @@ describe('continuar assistindo e assistidos', () => {
     expect(user.getProgress('m:9')).toBeUndefined();
     expect(cat.home().continueItems.map((c) => c.id).sort()).toEqual(['1', '50']);
   });
+
+  test('Início e Smart Hub: o que não é visto há mais de 30 dias sai, mas segue na aba Continuar', async () => {
+    const { user, cat } = await setup();
+    const DAY = 24 * 3600 * 1000;
+    await user.saveProgress({ key: 'm:50', kind: 'movie', id: '50', position: 600, duration: 7200, updatedAt: Date.now() - 31 * DAY, title: 'Duna', image: '' }, true);
+    expect(cat.home().continueItems).toEqual([]);
+    expect(cat.page('movie', 'continue', 'added', null, 20).items.map((c) => c.id)).toEqual(['50']);
+    // voltou a assistir: reaparece
+    await user.saveProgress({ key: 'm:50', kind: 'movie', id: '50', position: 900, duration: 7200, updatedAt: Date.now(), title: 'Duna', image: '' }, true);
+    expect(cat.home().continueItems.map((c) => c.id)).toEqual(['50']);
+  });
+
+  test('relógio da TV errado nunca esvazia o Início', () => {
+    const old = { updatedAt: Date.UTC(2025, 0, 1) };
+    expect(isRecentForHome(old, Date.UTC(1970, 0, 2))).toBe(true); // relógio em 1970
+    expect(isRecentForHome(old, Date.UTC(2020, 5, 1))).toBe(true); // relógio em 2020
+    expect(isRecentForHome({ updatedAt: Date.UTC(2026, 11, 1) }, Date.UTC(2026, 10, 1))).toBe(true); // visto "no futuro"
+    expect(isRecentForHome({ updatedAt: 0 }, Date.UTC(2026, 11, 1))).toBe(true); // sem data
+    expect(isRecentForHome(old, NaN)).toBe(true);
+    expect(isRecentForHome(old, Date.UTC(2026, 11, 1))).toBe(false); // relógio certo, 11 meses depois
+  });
+
+  test('série cujo próximo episódio ficou pendente também expira da Início', async () => {
+    const { user, cat } = await setup();
+    await user.saveProgress(ep('10', 1, 3, 2390, Date.now() - 40 * 24 * 3600 * 1000, true), true);
+    expect(cat.home().continueItems).toEqual([]);
+  });
 });
+
 
 describe('selos de versão', () => {
   test('versões do nome viram selo e o título fica limpo', async () => {

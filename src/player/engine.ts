@@ -125,6 +125,8 @@ let video: HTMLVideoElement | undefined;
  */
 const BUSY_MAX_MS = 20000;
 let busy = 0;
+/** `prepareAsync` sem resposta ainda (diferente de `busy`, que o teto de 20 s solta mesmo sem resposta). */
+let preparing = false;
 let waiting: Array<() => void> = [];
 
 function whenIdle(fn: () => void) {
@@ -255,34 +257,70 @@ export const player = {
           onevent: () => undefined,
           onsubtitlechange: (duration: number, text: string) => mine === opened && events.onSubtitle && events.onSubtitle(String(text || ''), Number(duration) || 0),
         });
+        preparing = true;
         av.prepareAsync(
           () => {
             // saiu ou trocou enquanto abria: não toca (quem pediu o fechamento fecha agora)
             if (mine !== opened) {
+              preparing = false;
               end();
               return resolve();
             }
+            let started = false;
+            // aparelho que não avisa a falha do salto (Fire TV só avisa o sucesso): sem resposta em 15 s,
+            // deixa de contar como "preparando" e o vigia volta ao prazo normal (reabre aos 25 s)
+            const seekGuard = setTimeout(() => {
+              if (mine === opened) preparing = false;
+            }, 15000);
             const start = () => {
+              if (started) return; // seekTo pode chamar sucesso e erro em aparelhos diferentes
+              started = true;
+              clearTimeout(seekGuard);
+              if (mine === opened) preparing = false;
               end();
               if (mine !== opened) return resolve();
               safe(() => av.play(), undefined);
               events.onPlaying();
               resolve();
             };
-            if (startMs > 0) av.seekTo(startMs, start, start);
-            else start();
+            if (startMs > 0) {
+              // o salto até onde parou falha às vezes (4K, servidor lento): uma segunda chance antes de
+              // tocar do começo, senão o filme recomeça do zero sem avisar
+              const seekAgain = (e?: unknown) => {
+                console.warn('[player] salto de abertura falhou, tentando de novo: ' + String(e));
+                setTimeout(() => {
+                  if (mine !== opened) return start();
+                  try {
+                    av.seekTo(startMs, start, (e2) => {
+                      console.warn('[player] salto de abertura falhou de novo: ' + String(e2));
+                      start();
+                    });
+                  } catch (e3) {
+                    start();
+                  }
+                }, 800);
+              };
+              av.seekTo(startMs, start, seekAgain);
+            } else start();
           },
           (e) => {
+            if (mine === opened) preparing = false;
             end();
             if (mine !== opened) resolve();
             else reject(new Error(String(e)));
           },
         );
       } catch (e) {
+        if (mine === opened) preparing = false;
         end();
         reject(e instanceof Error ? e : new Error(String(e)));
       }
     }
+  },
+
+  /** O AVPlay ainda está abrindo o vídeo (não é falha: pode demorar em 4K). */
+  isPreparing(): boolean {
+    return preparing;
   },
 
   /**
@@ -323,6 +361,7 @@ export const player = {
    */
   stop(defer = false) {
     const mine = ++opened;
+    preparing = false;
     setCurrentUrl('');
     const av = avplay();
     if (av) {
