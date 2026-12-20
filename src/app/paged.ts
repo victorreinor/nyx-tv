@@ -2,6 +2,8 @@
 // (categoria, ordenação, dados atualizados) e busca a próxima página sob demanda.
 import { createEffect, createSignal, on } from 'solid-js';
 import type { Page } from '../data/types';
+import { t } from './i18n';
+import { toast } from './state';
 
 export function usePaged<T>(fetchPage: (cursor: string | null) => Promise<Page<T>>, deps: () => unknown) {
   const [items, setItems] = createSignal<T[]>([]);
@@ -22,8 +24,13 @@ export function usePaged<T>(fetchPage: (cursor: string | null) => Promise<Page<T
       setTotal(page.total);
       next = page.next;
       setLoaded(true);
-    } catch {
-      if (mine === gen) setLoaded(true);
+    } catch (err) {
+      // antes: a falha parecia "categoria vazia". Agora avisa (e vai para o relatório da TV)
+      console.warn('[lista] falhou ao carregar página', String((err as Error).message || err));
+      if (mine === gen) {
+        setLoaded(true);
+        toast(t('error.load'), 4000);
+      }
     } finally {
       if (mine === gen) loading = false;
     }

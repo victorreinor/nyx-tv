@@ -150,6 +150,7 @@ A maioria das versões **não** precisa de APK novo: o `release.yml` publica o c
 - Lógica pura: `bun test` (agrupamento, grade, busca, keyset, M3U, qualidade).
 - Tela: `bun run demo` + `bun run dev`, depois `bun scripts/shot.ts`. Olhe as capturas.
 - TV: `./scripts/tv.sh --seed --report` + `bun run report`. Erros, `console.*` e memória chegam em `tools/.reports/nyx.jsonl`. O Web Inspector da TV não responde via `sdb shell 0 debug`, então não perca tempo com ele.
+- Recuperação do player na TV sem mexer na rede: no build `--report`, a tecla **vermelha** no player simula falha de abertura (1º toque = as próximas 3 aberturas falham e depois voltam; 2º toque seguido = nenhuma abre). O OK na tela de erro zera a simulação. Os logs `[player]` mostram outro formato → reconectando 1/3, 2/3, 3/3 → tocando (ou desistiu). O gancho (`testHooks` em `player/engine.ts`) só existe com `VITE_REPORT_URL`; o release não o leva. A política (fim falso, esperas, classificação do erro) está em `player/recovery.ts`, com testes.
 - O Chrome do Mac não toca stream TS ao vivo. Player e prévia só se valida na TV.
 - Atualização sem cabo: instale com `UPDATE_URL=http://<mac>:8791/update/ ./scripts/tv.sh --report`, suba a versão no `package.json` **sem commit**, `bun run build && bun scripts/pages.ts`, rode `bun tools/update-server.ts` e volte a versão. A TV baixa em 1 min (`boot X baixada` no relatório depois de reabrir). Para testar a volta, publique uma versão cujo `app.js` lança erro.
 

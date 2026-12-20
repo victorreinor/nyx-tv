@@ -358,6 +358,10 @@ const api = {
     return catalog.liveCategory(category, channelId);
   },
 
+  channelByNum(num: number) {
+    return catalog.channelByNum(num);
+  },
+
   neighbor(id: string, category: string, step: number) {
     return catalog.neighborChannel(id, category, step);
   },

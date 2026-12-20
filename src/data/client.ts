@@ -17,6 +17,11 @@ let seq = 0;
 const pending = new Map<number, { resolve: (v: any) => void; reject: (e: Error) => void }>();
 const listeners = new Set<(e: WorkerEvent) => void>();
 
+// Falha dentro do worker não pode passar calada (some da tela e do relatório). Não rejeita as chamadas
+// em andamento: uma exceção solta não derruba o worker, e uma sincronização longa continuaria valendo.
+worker.onerror = (e: ErrorEvent) => console.error('[worker]', e.message, `${e.filename}:${e.lineno}`);
+worker.onmessageerror = () => console.error('[worker] resposta ilegível');
+
 worker.onmessage = (e: MessageEvent) => {
   const msg = e.data as { id?: number; result?: unknown; error?: string; event?: WorkerEvent };
   if (msg.event) {

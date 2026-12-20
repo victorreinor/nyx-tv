@@ -1,5 +1,5 @@
 // Casca do app: menu lateral, pilha de telas, teclas e inicialização.
-import { createEffect, createSignal, For, type JSX, on, onCleanup, onMount, Show } from 'solid-js';
+import { createEffect, createSignal, ErrorBoundary, For, type JSX, on, onCleanup, onMount, Show } from 'solid-js';
 import { Spinner } from '../ui/primitives';
 import { Toast } from '../ui/overlays';
 import { focusSidebar, isSidebarActive, Sidebar } from './Sidebar';
@@ -170,7 +170,7 @@ export function App() {
             onCleanup(() => zones.delete(r));
             return (
               <FocusZone axis="col" enabled={isTop} ref={(z) => zones.set(r, z)} class="screen" classList={{ hidden: !isTop() }}>
-                {renderRoute(r)}
+                <ErrorBoundary fallback={(err) => <ScreenError err={err} />}>{renderRoute(r)}</ErrorBoundary>
               </FocusZone>
             );
           }}
@@ -185,6 +185,19 @@ export function App() {
       </Show>
       <Toast />
     </Show>
+  );
+}
+
+/** Uma tela quebrou ao desenhar: mostra aviso e deixa o Voltar funcionar, em vez de tela em branco. */
+function ScreenError(props: { err: unknown }) {
+  console.error('[tela] erro ao desenhar', props.err instanceof Error ? props.err.stack || props.err.message : String(props.err));
+  return (
+    <div class="fill" style={{ display: 'flex', 'align-items': 'center', 'justify-content': 'center' }}>
+      <div class="stack g16" style={{ 'justify-items': 'center' }}>
+        <span class="t-section">{t('error.screen')}</span>
+        <span class="t-body c-2">{t('error.screenHint')}</span>
+      </div>
+    </div>
   );
 }
 

@@ -354,6 +354,19 @@ export const ptBR = {
   'health.title.someVideo': 'Alguns vídeos não abriram no teste',
   'health.sub.someVideo': 'O resto da lista funciona. Costuma ser um arquivo que o provedor apagou.',
   'card.newEpAt': 'Novo: {ep}',
+  'player.reconnecting': 'Reconectando… ({n}/{total})',
+  'player.offline': 'Sem conexão com a internet. Retomamos assim que voltar.',
+  'player.err.connection': 'Falha de conexão com o servidor.',
+  'player.err.format': 'Formato de vídeo não suportado por esta TV. Em Configurações, tente trocar o formato do fluxo.',
+  'player.err.uri': 'O endereço do vídeo é inválido ou foi removido pelo provedor.',
+  'player.err.auth': 'O provedor recusou o acesso. Veja se há telas demais em uso na conta.',
+  'player.channelDown': 'Este canal parece fora do ar. Tente outro.',
+  'player.noChannelNum': 'Canal {n} não existe',
+  'player.settings.autoSubtitle': 'Legenda automática',
+  'player.settings.autoSubtitleHint': 'Se o vídeo não tem áudio no idioma do app, liga a legenda nesse idioma quando existir.',
+  'error.screen': 'Algo deu errado nesta tela',
+  'error.screenHint': 'Aperte Voltar para continuar.',
+  'error.load': 'Não foi possível carregar. Tente de novo.',
 };
 
 export type MessageKey = keyof typeof ptBR;

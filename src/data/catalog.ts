@@ -436,6 +436,13 @@ export class Catalog {
     return ch ? this.row(ch, from, to) : null;
   }
 
+  /** Canal pelo número (sintonia por dígitos no player). Canais sem número (99999) não entram. */
+  channelByNum(num: number): string | null {
+    if (!(num > 0) || num >= 99999) return null;
+    const ch = this.channels.find((c) => c.num === num && this.visible(c));
+    return ch ? String(ch.id) : null;
+  }
+
   /** Vizinho na lista atual (CH▲/CH▼ no player). */
   neighborChannel(id: string, category: string, step: number): string | null {
     const list = this.liveListWith(category, id);

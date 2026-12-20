@@ -16,9 +16,20 @@ import { episodeName } from '../data/normalize';
 import { isFireTv } from '../app/platform';
 import { isStarted, WATCHED } from '../data/user';
 import { AUTO_NEXT_S, autoNextActive, autoStartLeft } from '../player/nextEpisode';
-import { type Aspect, ASPECTS, FULL, player, type Tracks } from '../player/engine';
+import { type Aspect, ASPECTS, FULL, player, testHooks, type Tracks } from '../player/engine';
 import { SLEEP_OPTIONS, setSleepTimer, sleepAt, sleepChoice } from '../player/sleep';
 import { vodOpenVerdict } from '../player/vodOpen';
+import {
+  CHANNEL_DOWN_AFTER,
+  classifyError,
+  endVerdict,
+  LIVE_STUCK_MS,
+  MAX_DROP_REOPENS,
+  reconnectDelay,
+  RECONNECT_LIVE_MS,
+  RECONNECT_RESET_MS,
+  RECONNECT_VOD_MS,
+} from '../player/recovery';
 import { VGrid } from '../ui/VGrid';
 import { Rail } from '../ui/Rail';
 import { EPISODE, WideCard } from '../ui/cards';
@@ -43,7 +54,25 @@ import { useClock } from '../ui/useClock';
  * canal depois disso, o Automático começa de novo pela qualidade-alvo.
  */
 const learned = new Map<string, Learned>();
-
+/** Aberturas seguidas sem sucesso por canal (some ao tocar). Passou de CHANNEL_DOWN_AFTER = "fora do ar". */
+const failStreak = new Map<string, number>();
+/** Canal de antes do atual (tecla 0). Vale enquanto o app está aberto. */
+let previousChannel: string | null = null;
+/** Resposta do worker que não vem não pode deixar a tela girando para sempre. */
+const WORKER_WAIT_MS = 15000;
+function soon<T>(p: Promise<T>, ms = WORKER_WAIT_MS): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('o app não respondeu a tempo')), ms);
+    p.then(
+      (v) => (clearTimeout(timer), resolve(v)),
+      (e) => (clearTimeout(timer), reject(e)),
+    );
+  });
+}
+/** Dígitos do canal: espera isso depois do último para sintonizar. */
+const DIGITS_MS = 1500;
+/** Reaberturas de filme/episódio por tentativa (a 1ª é na hora). */
+const VOD_RETRIES = RECONNECT_VOD_MS.length;
 const SAVE_EVERY_MS = 5000;
 const OVERLAY_MS = 5000;
 const NEXT_EPISODE_S = 8;
@@ -70,6 +99,12 @@ export function Player(props: { media: Media }) {
   const [lastError, setLastError] = createSignal('');
   /** Teste da lista feito quando o vídeo não abriu: diz se é o servidor ou só este canal. */
   const [diag, setDiag] = createSignal<HealthReport | null>(null);
+  /** Reconexão automática em andamento (n de total), ou null. */
+  const [reconnecting, setReconnecting] = createSignal<{ n: number; total: number } | null>(null);
+  /** Sem rede (só informa e retoma; nunca derruba um vídeo que está tocando). */
+  const [offline, setOffline] = createSignal(typeof navigator !== 'undefined' && navigator.onLine === false);
+  /** Dígitos do canal sendo digitados. */
+  const [digits, setDigits] = createSignal('');
   const [overlay, setOverlay] = createSignal(true);
   const [panel, setPanel] = createSignal(false);
   const [pos, setPos] = createSignal(0);
@@ -106,6 +141,7 @@ export function Player(props: { media: Media }) {
       checkHealth(false).then((r) => !disposed && status() === 'error' && setDiag(r));
     }),
   );
+  const errKind = () => classifyError(lastError());
   const diagText = () => {
     const r = diag();
     if (!r) return '';
@@ -125,6 +161,15 @@ export function Player(props: { media: Media }) {
   const [manual, setManual] = createSignal<Quality | null>(null);
   const monitor = new StallMonitor(stallRules(settings.buffer));
   let tried = new Set<number>();
+  let liveRetries = 0;
+  let retryTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Esperando para reabrir (reconexão): o vigia não decide nada nesse intervalo. */
+  let retryPending = false;
+  let digitsTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Já tentou o outro formato (ts/m3u8) neste canal. */
+  let altFormat = false;
+  /** Sequência de aberturas: resposta velha do worker não abre vídeo por cima da nova. */
+  let openSeq = 0;
   /** Subiu de qualidade e ainda não ficou UPGRADE_CONFIRM_MS sem travar: se travar, conta como falha. */
   let upgrading = false;
 
@@ -142,6 +187,8 @@ export function Player(props: { media: Media }) {
   let lastSeekKeyAt = 0;
   let vodOpenedAt = 0;
   let vodRetries = 0;
+  /** "Fim" no meio do filme que virou reabertura (não zera ao tocar: evita laço num arquivo cortado). */
+  let dropReopens = 0;
   /** Fileira de episódios (▼): aberta, item focado e o andamento de cada episódio lido ao abrir. */
   const [epsOpen, setEpsOpen] = createSignal(false);
   const [epsFocus, setEpsFocus] = createSignal(0);
@@ -172,18 +219,34 @@ export function Player(props: { media: Media }) {
 
   async function openChannel(id: string) {
     if (disposed) return;
+    const seq = ++openSeq;
+    clearTimeout(retryTimer);
+    retryPending = false;
+    if (channelId() && channelId() !== id) previousChannel = channelId();
+    console.log('[player] abrindo canal ' + id + ' (anterior ' + previousChannel + ')');
     setChannelId(id);
     setLastChannel(id);
     showOverlay();
-    call('touchChannel', id);
+    call('touchChannel', id).catch(() => undefined);
     setStatus('loading');
+    setReconnecting(null);
+    setSources([]);
+    monitor.reset(); // o prazo de abertura conta daqui, não de quando o app abriu
+    liveRetries = 0;
+    altFormat = false;
     const now = Date.now() / 1000;
-    const [src, saved, r] = await Promise.all([
-      call('sources', 'live', id, settings.streamFormat),
-      call('channelQuality', id),
-      call('channelRow', id, now - 60, now + 4 * 3600),
-    ]);
-    if (disposed || channelId() !== id) return;
+    let src: PlaySource[], saved: Quality | null, r: ChannelRow | null;
+    try {
+      [src, saved, r] = await soon(
+        Promise.all([call('sources', 'live', id, settings.streamFormat), call('channelQuality', id), call('channelRow', id, now - 60, now + 4 * 3600)]),
+      );
+    } catch (e) {
+      if (disposed || seq !== openSeq) return;
+      setLastError(String((e as Error).message || e));
+      setStatus('error');
+      return;
+    }
+    if (disposed || seq !== openSeq) return;
     setRow(r);
     setSources(src);
     setManual(saved);
@@ -202,6 +265,8 @@ export function Player(props: { media: Media }) {
     }
     setSrcIndex(i);
     tried.add(i);
+    console.log('[player] tocando fonte ' + i + ' ' + (sources()[i] ? sources()[i].quality : ''));
+    retryPending = false;
     setStatus('loading');
     monitor.reset();
     audioChecked = false;
@@ -221,7 +286,7 @@ export function Player(props: { media: Media }) {
     const cur = srcIndex();
     const next = nextFallback(sources(), tried, cur);
     if (next === -1) {
-      setStatus('error');
+      exhausted();
       return;
     }
     const from = sources()[cur] ? sources()[cur].quality : '';
@@ -237,12 +302,84 @@ export function Player(props: { media: Media }) {
   }
 
   /**
+   * Nenhuma qualidade abriu. Antes de desistir: o outro formato (ts ↔ m3u8) e, por fim, reabrir a
+   * mesma fonte algumas vezes com espera crescente (queda de rede, servidor acordando).
+   */
+  function exhausted() {
+    if (disposed) return;
+    if (!altFormat) {
+      altFormat = true;
+      console.log('[player] nenhuma qualidade abriu: tentando o outro formato');
+      void tryOtherFormat();
+      return;
+    }
+    if (!reconnect()) giveUp();
+  }
+
+  function giveUp() {
+    setReconnecting(null);
+    retryPending = false;
+    const id = channelId();
+    console.log('[player] desistiu do canal ' + id + ': ' + lastError());
+    failStreak.set(id, (failStreak.get(id) || 0) + 1);
+    setStatus('error');
+  }
+
+  async function tryOtherFormat() {
+    const seq = openSeq;
+    const id = channelId();
+    try {
+      const src = await soon(call('sources', 'live', id, settings.streamFormat === 'ts' ? 'm3u8' : 'ts'));
+      if (disposed || seq !== openSeq) return;
+      const same = src.length === sources().length && src.every((x, i) => x.url === sources()[i].url);
+      if (!src.length || same) return void (reconnect() || giveUp()); // lista M3U: a mesma URL nos dois formatos
+      tried = new Set();
+      setSources(src);
+      playSource(pickStart(src, settings.quality, manual() || null));
+    } catch {
+      if (!disposed && seq === openSeq) reconnect() || giveUp();
+    }
+  }
+
+  /** Reabre a mesma fonte depois de uma espera (2, 5, 10 s). `false` = acabaram as tentativas. */
+  function reconnect(): boolean {
+    const d = reconnectDelay(RECONNECT_LIVE_MS, liveRetries);
+    if (d === null || disposed || srcIndex() < 0) return false;
+    liveRetries++;
+    console.log('[player] reconectando canal ' + channelId() + ' (' + liveRetries + '/' + RECONNECT_LIVE_MS.length + ') em ' + d + ' ms');
+    setReconnecting({ n: liveRetries, total: RECONNECT_LIVE_MS.length });
+    setStatus('loading');
+    monitor.reset();
+    retryPending = true;
+    player.stop(); // libera a conexão (a conta tem 2) enquanto espera
+    clearTimeout(retryTimer);
+    const seq = openSeq;
+    retryTimer = setTimeout(() => {
+      retryPending = false;
+      if (!disposed && seq === openSeq) playSource(srcIndex());
+    }, d);
+    return true;
+  }
+
+  /** Voltou a tocar: zera o que era "estou tentando". */
+  function liveUp() {
+    if (reconnecting()) setReconnecting(null);
+    if (failStreak.size) failStreak.delete(channelId());
+  }
+
+  /**
    * Caiu de qualidade e está tocando sem travar há um tempo: tenta subir um nível (só no Automático,
    * sem escolha manual). A espera dobra a cada subida que travou, e depois de 3 desiste no canal.
    */
   function maybeUpgrade() {
     const id = channelId();
     const stable = monitor.stableFor();
+    // tocando firme há um tempo: o próximo soluço começa a conta de reconexão do zero
+    if ((liveRetries > 0 || altFormat) && stable >= RECONNECT_RESET_MS) {
+      liveRetries = 0;
+      altFormat = false;
+      tried = new Set([srcIndex()]);
+    }
     if (upgrading) {
       if (stable < UPGRADE_CONFIRM_MS) return;
       // subida confirmada: na qualidade-alvo esquece a descida; abaixo dela segue subindo
@@ -262,6 +399,34 @@ export function Player(props: { media: Media }) {
     upgrading = true;
     tried = new Set();
     playSource(next);
+  }
+
+  /** Tecla 0 sozinha = canal anterior; dígitos formam o número do canal (sintoniza ao parar de digitar). */
+  function typeDigit(k: string) {
+    if (k === '0' && !digits()) {
+      if (previousChannel && previousChannel !== channelId()) void openChannel(previousChannel);
+      return;
+    }
+    setDigits((digits() + k).slice(0, 4));
+    console.log('[player] dígitos ' + digits());
+    clearTimeout(digitsTimer);
+    digitsTimer = setTimeout(commitDigits, DIGITS_MS);
+  }
+
+  async function commitDigits() {
+    clearTimeout(digitsTimer);
+    const n = Number(digits());
+    setDigits('');
+    if (!n) return;
+    try {
+      const id = await soon(call('channelByNum', n));
+      if (disposed) return;
+      console.log('[player] canal ' + n + ' → ' + id);
+      if (!id) toast(t('player.noChannelNum', { n }));
+      else if (id !== channelId()) void openChannel(id);
+    } catch {
+      // o worker não respondeu: a sintonia por número é um extra, não derruba nada
+    }
   }
 
   /** CH▲▼: mostra o canal de destino na hora, mas só sintoniza quando para de apertar. */
@@ -344,10 +509,16 @@ export function Player(props: { media: Media }) {
       }
       console.log('[tracks]', JSON.stringify(tr), 'bruto:', raw);
     }
-    if (tr.audio.length < 2) return;
     const want = settings.locale === 'pt-BR' ? 'pt' : settings.locale;
-    const match = tr.audio.find((a) => langKey(a.lang) === want);
+    const match = tr.audio.length > 1 ? tr.audio.find((a) => langKey(a.lang) === want) : undefined;
     if (match && match.index !== tr.audioCurrent) player.selectAudio(match.index);
+    // sem áudio no idioma do app (e o áudio atual é de um idioma conhecido, outro): liga a legenda nele
+    if (m.kind !== 'live' && settings.autoSubtitle && !match) {
+      const cur = tr.audio.find((a) => a.index === tr.audioCurrent);
+      const curLang = cur ? langKey(cur.lang) : '';
+      const sub = tr.text.find((x) => langKey(x.lang) === want);
+      if (curLang && curLang !== want && sub && tr.textCurrent < 0) player.selectText(sub.index);
+    }
   }
 
   // ---------- filme / episódio ----------
@@ -359,6 +530,7 @@ export function Player(props: { media: Media }) {
     lastSave = now;
     const position = pos() / 1000;
     const duration = dur() / 1000;
+    if (import.meta.env.VITE_REPORT_URL && force) console.log('[player] progresso salvo ' + Math.round(position) + '/' + Math.round(duration) + ' s = ' + Math.round((position / duration) * 100) + '% visto=' + (position / duration >= WATCHED));
     if (m.kind === 'movie') {
       storeProgress({ key: 'm:' + m.id, kind: 'movie', id: m.id, position, duration, updatedAt: now, title: m.title, image: m.image }, force);
       return;
@@ -387,19 +559,31 @@ export function Player(props: { media: Media }) {
   }
 
   async function openVod(startSec: number) {
+    const seq = ++openSeq;
+    clearTimeout(retryTimer);
+    retryPending = false;
     setStatus('loading');
     setPos(startSec * 1000);
     setDur(0);
     showOverlay();
     monitor.reset();
+    // o prazo de abertura conta desde já: se o worker não responder, o vigia também age
+    vodOpenedAt = Date.now();
+    lastAdvanceAt = Date.now();
     let src: PlaySource[];
-    if (m.kind === 'movie') src = await call('sources', 'movie', m.id, settings.streamFormat);
-    else {
-      const ep = episode();
-      if (!ep) return setStatus('error');
-      src = await call('sources', 'episode', ep.id, settings.streamFormat, ep.ext, ep.url || '');
+    try {
+      if (m.kind === 'movie') src = await soon(call('sources', 'movie', m.id, settings.streamFormat));
+      else {
+        const ep = episode();
+        if (!ep) return setStatus('error');
+        src = await soon(call('sources', 'episode', ep.id, settings.streamFormat, ep.ext, ep.url || ''));
+      }
+    } catch (e) {
+      if (disposed || seq !== openSeq) return;
+      setLastError(String((e as Error).message || e));
+      return retryVod();
     }
-    if (disposed) return;
+    if (disposed || seq !== openSeq) return;
     if (!src[0]) return setStatus('error');
     vodOpenedAt = Date.now();
     lastAdvanceAt = Date.now();
@@ -412,16 +596,46 @@ export function Player(props: { media: Media }) {
   /** Primeira falha costuma ser o servidor "acordando": tenta de novo sozinho uma vez. */
   function retryVod() {
     if (disposed) return;
-    if (vodRetries < 1) {
-      vodRetries++;
-      openVod(pos() / 1000);
+    const d = reconnectDelay(RECONNECT_VOD_MS, vodRetries);
+    if (d === null) {
+      setReconnecting(null);
+      retryPending = false;
+      setStatus('error');
       return;
     }
-    setStatus('error');
+    vodRetries++;
+    console.log('[player] reabrindo vídeo em ' + Math.round(pos() / 1000) + ' s (' + vodRetries + '/' + VOD_RETRIES + ')');
+    setReconnecting({ n: vodRetries, total: VOD_RETRIES });
+    const at = pos() / 1000;
+    if (d === 0) {
+      void openVod(at);
+      return;
+    }
+    // espera um pouco (servidor acordando, rede voltando) sem segurar a conexão
+    setStatus('loading');
+    vodOpenedAt = Date.now();
+    retryPending = true;
+    player.stop();
+    clearTimeout(retryTimer);
+    const seq = openSeq;
+    retryTimer = setTimeout(() => {
+      retryPending = false;
+      if (!disposed && seq === openSeq) void openVod(at);
+    }, d);
   }
 
   function onEnded() {
     if (m.kind === 'live') return fallback('stall');
+    // o AVPlay também avisa "acabou" quando o provedor derruba a conexão no meio: reabre onde estava
+    // em vez de marcar como assistido. Créditos longos nunca caem aqui (ver endVerdict).
+    if (endVerdict(pos(), dur()) === 'drop' && dropReopens < MAX_DROP_REOPENS) {
+      dropReopens++;
+      console.warn('[player] fim aos ' + Math.round(pos() / 1000) + ' s de ' + Math.round(dur() / 1000) + ' s: reabrindo');
+      vodRetries = 0;
+      retryVod();
+      return;
+    }
+    console.log('[player] fim normal aos ' + Math.round(pos() / 1000) + ' s de ' + Math.round(dur() / 1000) + ' s');
     setPos(dur());
     saveProgress(true);
     setEpsOpen(false);
@@ -557,6 +771,7 @@ export function Player(props: { media: Media }) {
   // ---------- teclas ----------
 
   function onKey(k: KeyName): boolean {
+    if (import.meta.env.VITE_REPORT_URL && status() === 'error') console.log('[player] tecla ' + k + ' na tela de erro, trap ' + trapCount());
     if (trapCount() > 0) return false; // painel/mini-grade/aviso usam o foco normal
     if (nextIn() > 0) {
       if (k === 'enter') playNextEpisode();
@@ -566,6 +781,11 @@ export function Player(props: { media: Media }) {
         back();
       }
       return true;
+    }
+    if (digits()) {
+      // digitando o número do canal: OK sintoniza já, Voltar cancela, outro dígito segue digitando
+      if (k === 'enter') return commitDigits(), true;
+      if (k === 'back') return clearTimeout(digitsTimer), setDigits(''), true;
     }
     if (autoNextOn() && k === 'back') {
       setAutoOff(true);
@@ -611,6 +831,7 @@ export function Player(props: { media: Media }) {
       return true;
     }
     if (status() === 'error' && k === 'enter') {
+      if (import.meta.env.VITE_REPORT_URL) testHooks.failOpens = 0;
       if (m.kind === 'live') openChannel(channelId());
       else {
         const at = landing() !== null ? landing()! : pos();
@@ -620,12 +841,35 @@ export function Player(props: { media: Media }) {
       }
       return true;
     }
+    if (import.meta.env.VITE_REPORT_URL && m.kind !== 'live' && status() === 'playing' && dur()) {
+      // teste na TV (filme/episódio): verde = 5 min antes do fim, azul = 90 s antes, 1 = "acabou" no ponto atual
+      if (k === 'green' || k === 'blue') {
+        setSeekTarget(Math.max(0, dur() - (k === 'green' ? 300000 : 90000)));
+        commitSeek();
+        return true;
+      }
+      if (k === '1') {
+        console.log('[player] teste: simulando "acabou" aos ' + Math.round(pos() / 1000) + ' s');
+        onEnded();
+        return true;
+      }
+    }
+    if (import.meta.env.VITE_REPORT_URL && k === 'red') {
+      // teste na TV: 1º toque = 3 aberturas falham e depois voltam; 2º toque seguido = não volta mais
+      testHooks.failOpens = testHooks.failOpens > 0 ? 99 : 3;
+      console.log('[player] teste: ' + testHooks.failOpens + ' aberturas vão falhar');
+      setLastError('PLAYER_ERROR_CONNECTION_FAILED (simulado)');
+      if (m.kind === 'live') fallback('open');
+      else retryVod();
+      return true;
+    }
     if (k === 'yellow') {
       openOptions();
       return true;
     }
     if (m.kind === 'live') {
-      if (k === 'enter' || k === 'left') openGuide();
+      if (k.length === 1 && k >= '0' && k <= '9') typeDigit(k);
+      else if (k === 'enter' || k === 'left') openGuide();
       // setas e CH▲▼ seguem a lista como ela aparece na tela: ▲ = canal de cima
       else if (k === 'chdown' || k === 'down') zap(1);
       else if (k === 'chup' || k === 'up') zap(-1);
@@ -669,8 +913,10 @@ export function Player(props: { media: Media }) {
       onPlaying: () => {
         setDur(player.duration());
         if (m.kind === 'live') {
+          if (status() !== 'playing') console.log('[player] tocando');
           setStatus('playing');
           monitor.playing();
+          liveUp();
         }
         if (!audioChecked) {
           clearTimeout(audioTimer);
@@ -693,6 +939,7 @@ export function Player(props: { media: Media }) {
           if (status() !== 'playing') {
             setStatus('playing');
             monitor.playing();
+            liveUp();
             showOverlay();
           }
           return;
@@ -701,9 +948,11 @@ export function Player(props: { media: Media }) {
           // só sai do "carregando" depois de andar 1 s de verdade a partir de onde parou
           if (resumeRef === null) resumeRef = ms;
           if (ms < resumeRef + ADVANCE_MS) return;
+          console.log('[player] vídeo tocando em ' + Math.round(ms / 1000) + ' s de ' + Math.round(player.duration() / 1000) + ' s');
           setStatus('playing');
           setLanding(null);
           vodRetries = 0;
+          setReconnecting(null);
           showOverlay();
         }
         setPos(ms);
@@ -719,16 +968,45 @@ export function Player(props: { media: Media }) {
     });
     const pop = pushKeyHandler(onKey);
     onCleanup(pop);
+    // rede: só informa e, quando volta, retoma o que não está tocando. Nunca mexe num vídeo que toca.
+    const onOffline = () => (console.log('[player] internet caiu'), setOffline(true));
+    const onOnline = () => {
+      setOffline(false);
+      console.log('[player] internet voltou, estado ' + status());
+      if (disposed || seekTarget() !== null) return;
+      const st = status();
+      if (!(st === 'error' || st === 'buffering' || (st === 'loading' && waitSec() >= 5))) return;
+      clearTimeout(retryTimer);
+      retryPending = false;
+      if (m.kind === 'live') {
+        liveRetries = 0;
+        altFormat = false;
+        tried = new Set();
+        if (sources().length && srcIndex() >= 0) playSource(srcIndex());
+        else void openChannel(channelId());
+      } else {
+        vodRetries = 0;
+        void openVod((landing() !== null ? landing()! : pos()) / 1000);
+      }
+    };
+    window.addEventListener('offline', onOffline);
+    window.addEventListener('online', onOnline);
+    onCleanup(() => {
+      window.removeEventListener('offline', onOffline);
+      window.removeEventListener('online', onOnline);
+    });
     if (m.kind === 'live') openChannel(m.channelId);
     else openVod(m.position || 0);
     watchdog = setInterval(() => {
-      if (status() === 'error') return;
+      if (status() === 'error' || retryPending) return;
       if (m.kind !== 'live') {
-        // abrindo (início ou salto, que reabre no ponto): tenta de novo 1× sozinho, depois erro
-        const openVerdict = status() === 'loading' && vodOpenedAt ? vodOpenVerdict({ elapsedMs: Date.now() - vodOpenedAt, bufferMs, preparing: player.isPreparing(), retries: vodRetries }) : 'wait';
+        // abrindo (início ou salto, que reabre no ponto): tenta de novo sozinho (até VOD_RETRIES), depois erro
+        const openVerdict = status() === 'loading' && vodOpenedAt ? vodOpenVerdict({ elapsedMs: Date.now() - vodOpenedAt, bufferMs, preparing: player.isPreparing(), retries: vodRetries, maxRetries: VOD_RETRIES }) : 'wait';
         if (openVerdict === 'retry') retryVod();
-        else if (openVerdict === 'error') setStatus('error');
-        else if (status() === 'buffering' && waitSec() > VOD_STALL_S + settings.buffer) setStatus('error');
+        else if (openVerdict === 'error') {
+          setReconnecting(null);
+          setStatus('error');
+        } else if (status() === 'buffering' && waitSec() > VOD_STALL_S + settings.buffer) retryVod(); // reconecta no ponto antes de desistir
         else if (status() === 'playing' && !paused() && seekTarget() === null && lastAdvanceAt && Date.now() - lastAdvanceAt > SILENT_STALL_MS) {
           // diz que toca, mas o tempo não anda: mostra que está carregando (e o limite de 30 s vale)
           resumeRef = null;
@@ -736,11 +1014,14 @@ export function Player(props: { media: Media }) {
         }
         return;
       }
+      if (!sources().length) return; // ainda buscando as fontes (ou o canal não tem nenhuma)
       const v = monitor.verdict();
       if (!v) return maybeUpgrade();
       // canal com uma qualidade só: não há para onde trocar, então travar segue carregando (não vira erro)
       const canSwitch = settings.autoQuality && sources().length > 1;
       if (m.kind === 'live' && (canSwitch || v === 'startup')) fallback(v === 'startup' ? 'open' : 'stall');
+      // sem para onde trocar e travado há tempo demais: reabre a mesma fonte (o sinal pode ter morrido em silêncio)
+      else if (status() === 'buffering' && waitSec() * 1000 >= LIVE_STUCK_MS) reconnect();
     }, 1000);
   });
 
@@ -755,6 +1036,8 @@ export function Player(props: { media: Media }) {
     clearTimeout(subTimer);
     clearTimeout(audioTimer);
     clearInterval(waitTimer);
+    clearTimeout(retryTimer);
+    clearTimeout(digitsTimer);
     player.setEvents(null);
     // a tela troca primeiro: fechar o AVPlay no meio de abrir/saltar pode segurar a TV
     player.stop(true);
@@ -915,10 +1198,13 @@ export function Player(props: { media: Media }) {
           <Spinner size={72} />
           <div class="player__wait stack g8">
             <span class="t-card">
-              {landing() !== null ? t('player.goingTo', { t: fmtClock(landing()! / 1000) }) : t('common.loading')}
+              {landing() !== null ? t('player.goingTo', { t: fmtClock(landing()! / 1000) }) : reconnecting() ? t('player.reconnecting', { n: reconnecting()!.n, total: reconnecting()!.total }) : t('common.loading')}
               {waitSec() >= 3 ? `  ·  ${waitSec()} s` : ''}
             </span>
-            <Show when={waitSec() >= 8}>
+            <Show when={offline()}>
+              <span class="t-caption c-2">{t('player.offline')}</span>
+            </Show>
+            <Show when={waitSec() >= 8 && !offline()}>
               <span class="t-caption c-2">{t('player.slow')}</span>
               <span class="t-caption c-3">{t('player.backToCancel')}</span>
             </Show>
@@ -932,6 +1218,15 @@ export function Player(props: { media: Media }) {
             <span class="t-section">{m.kind === 'live' ? t('player.failed') : t('player.failedVod')}</span>
             <Show when={diag()} fallback={<span class="c-2">{t('health.checking')}</span>}>
               <span class="t-body player__diag">{diagText()}</span>
+            </Show>
+            <Show when={offline()}>
+              <span class="t-body player__diag">{t('player.offline')}</span>
+            </Show>
+            <Show when={!offline() && errKind() !== 'unknown'}>
+              <span class="t-body player__diag">{t(('player.err.' + errKind()) as MessageKey)}</span>
+            </Show>
+            <Show when={!offline() && m.kind === 'live' && (failStreak.get(channelId()) || 0) >= CHANNEL_DOWN_AFTER}>
+              <span class="t-body player__diag">{t('player.channelDown')}</span>
             </Show>
             <Show when={lastError()}>
               <span class="t-caption c-3">{lastError()}</span>
@@ -1022,6 +1317,10 @@ export function Player(props: { media: Media }) {
           </span>
           <span class="c-3">OK · {t('common.play')}</span>
         </div>
+      </Show>
+
+      <Show when={digits()}>
+        <div class="player__digits">{digits()}</div>
       </Show>
 
       <Show when={subtitle()}>

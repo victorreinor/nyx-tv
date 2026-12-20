@@ -112,6 +112,12 @@ export { aspect, currentUrl, rect };
 /** Buffer pedido pelo usuário, em segundos (0 = padrão da TV). Vale a partir do próximo vídeo aberto. */
 let bufferSec = 0;
 
+/**
+ * Só em build com --report (VITE_REPORT_URL): simula falhas de abertura para testar a reconexão na TV
+ * sem desligar a rede. No release isso não existe (a constante é falsa e o bundler remove o código).
+ */
+export const testHooks = { failOpens: 0 };
+
 let events: EngineEvents = noop;
 let subtitleOn = false;
 
@@ -217,6 +223,10 @@ export const player = {
     const mine = ++opened;
     setCurrentUrl(url);
     subtitleOn = false;
+    if (import.meta.env.VITE_REPORT_URL && testHooks.failOpens > 0) {
+      testHooks.failOpens--;
+      return Promise.reject(new Error('PLAYER_ERROR_CONNECTION_FAILED (simulado)'));
+    }
     const av = avplay();
     if (!av) {
       if (!video) return Promise.reject(new Error('sem player disponível'));

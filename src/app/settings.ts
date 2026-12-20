@@ -29,6 +29,8 @@ export interface Settings {
   nextEpisodeAt: number;
   /** Passa sozinho para o próximo episódio no ponto em que a pessoa costuma apertar (aprende por série). */
   autoNext: boolean;
+  /** Sem áudio no idioma do app, liga a legenda nesse idioma (se existir). */
+  autoSubtitle: boolean;
   playlists: PlaylistConfig[];
   activePlaylist: string | null;
   recentSearches: string[];
@@ -59,6 +61,7 @@ const defaults: Settings = {
   buffer: 0,
   nextEpisodeAt: 60,
   autoNext: true,
+  autoSubtitle: true,
   playlists: [],
   activePlaylist: null,
   recentSearches: [],

@@ -11,8 +11,8 @@ export const VOD_OPEN_MAX_MS = 90000;
 
 export type OpenVerdict = 'wait' | 'retry' | 'error';
 
-export function vodOpenVerdict(i: { elapsedMs: number; bufferMs: number; preparing: boolean; retries: number }): OpenVerdict {
+export function vodOpenVerdict(i: { elapsedMs: number; bufferMs: number; preparing: boolean; retries: number; maxRetries?: number }): OpenVerdict {
   const limit = (i.preparing ? VOD_OPEN_MAX_MS : VOD_STARTUP_MS) + i.bufferMs;
   if (i.elapsedMs <= limit) return 'wait';
-  return i.retries < 1 ? 'retry' : 'error';
+  return i.retries < (i.maxRetries === undefined ? 1 : i.maxRetries) ? 'retry' : 'error';
 }
