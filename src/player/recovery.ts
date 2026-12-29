@@ -48,3 +48,17 @@ export function classifyError(raw: string): ErrorKind {
 
 /** Aberturas seguidas que falharam neste canal: a partir daqui o aviso é "canal fora do ar". */
 export const CHANNEL_DOWN_AFTER = 2;
+
+/**
+ * "Continuar" que não abre no ponto salvo: vale abrir do começo? Só na abertura (quem já estava vendo não
+ * pode ser jogado para o início) e só se o player respondeu com erro. Sem resposta, o salto não é a causa.
+ */
+export function shouldOpenFromStart(i: { startMs: number; played: boolean; timedOut: boolean; tried: boolean }): boolean {
+  return i.startMs > 0 && !i.played && !i.timedOut && !i.tried;
+}
+
+/** Pediu um ponto e o vídeo tocou bem antes dele: o salto se perdeu (folga = quadro-chave distante). */
+export const RESUME_LOST_MS = 30000;
+export function resumeWasLost(startMs: number, posMs: number): boolean {
+  return posMs < startMs - RESUME_LOST_MS;
+}

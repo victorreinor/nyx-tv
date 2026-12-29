@@ -10,13 +10,13 @@ import { setSetting, settings } from '../app/settings';
 import { learnedNextLeft, recordNextPress } from '../app/nextEpisodeStore';
 import { saveProgress as storeProgress } from '../app/progress';
 import { setLastChannel, toast, toggleFav } from '../app/state';
-import { checkHealth, healthLine } from '../app/health';
-import type { HealthReport } from '../data/types';
+import { checkHealth, healthLine, stepText } from '../app/health';
+import type { HealthReport, HealthStep } from '../data/types';
 import { episodeName } from '../data/normalize';
 import { isFireTv } from '../app/platform';
 import { isStarted, WATCHED } from '../data/user';
 import { AUTO_NEXT_S, autoNextActive, autoStartLeft } from '../player/nextEpisode';
-import { type Aspect, ASPECTS, FULL, player, testHooks, type Tracks } from '../player/engine';
+import { currentUrl, type Aspect, ASPECTS, FULL, player, testHooks, type Tracks } from '../player/engine';
 import { SLEEP_OPTIONS, setSleepTimer, sleepAt, sleepChoice } from '../player/sleep';
 import { vodOpenVerdict } from '../player/vodOpen';
 import {
@@ -29,6 +29,8 @@ import {
   RECONNECT_LIVE_MS,
   RECONNECT_RESET_MS,
   RECONNECT_VOD_MS,
+  resumeWasLost,
+  shouldOpenFromStart,
 } from '../player/recovery';
 import { VGrid } from '../ui/VGrid';
 import { Rail } from '../ui/Rail';
@@ -73,6 +75,12 @@ function soon<T>(p: Promise<T>, ms = WORKER_WAIT_MS): Promise<T> {
 const DIGITS_MS = 1500;
 /** Reaberturas de filme/episódio por tentativa (a 1ª é na hora). */
 const VOD_RETRIES = RECONNECT_VOD_MS.length;
+/** Abertura sem resposta nenhuma (até 90 s cada): repete só uma vez, senão a tela gira por minutos. */
+const VOD_TIMEOUT_RETRIES = 1;
+/** O provedor demora um pouco para soltar a conexão que o player fechou. */
+const PROBE_AFTER_MS = 1000;
+/** Retomada que caiu no começo: só grava por cima do ponto antigo depois de assistir isso. */
+const KEEP_RESUME_MS = 60000;
 const SAVE_EVERY_MS = 5000;
 const OVERLAY_MS = 5000;
 const NEXT_EPISODE_S = 8;
@@ -142,6 +150,17 @@ export function Player(props: { media: Media }) {
     }),
   );
   const errKind = () => classifyError(lastError());
+  /** Teste do próprio arquivo (filme/episódio), feito quando ele não abre. */
+  const [videoStep, setVideoStep] = createSignal<HealthStep | null>(null);
+  /** Por que não abriu. No filme, o que o servidor respondeu vale mais que o código do player. */
+  const reasonText = () => {
+    const s = videoStep();
+    if (s && s.state === 'fail') return t('player.err.file', { why: stepText(s) });
+    if (s && s.state === 'ok') return t('player.err.tv');
+    const k = errKind();
+    if (k === 'unknown') return '';
+    return k === 'format' && m.kind !== 'live' ? t('player.err.tv') : t(('player.err.' + k) as MessageKey);
+  };
   const diagText = () => {
     const r = diag();
     if (!r) return '';
@@ -189,6 +208,14 @@ export function Player(props: { media: Media }) {
   let vodRetries = 0;
   /** "Fim" no meio do filme que virou reabertura (não zera ao tocar: evita laço num arquivo cortado). */
   let dropReopens = 0;
+  /** Já tocou alguma vez nesta tela. */
+  let played = false;
+  /** Ponto pedido na última abertura (ms); zera quando toca. */
+  let startAt = 0;
+  /** Ponto que não abriu: o vídeo foi aberto do começo (`null` = não aconteceu). */
+  let skippedResume: number | null = null;
+  /** Tocando do começo sem querer: o progresso antigo fica guardado por KEEP_RESUME_MS. */
+  let resumeLost = false;
   /** Fileira de episódios (▼): aberta, item focado e o andamento de cada episódio lido ao abrir. */
   const [epsOpen, setEpsOpen] = createSignal(false);
   const [epsFocus, setEpsFocus] = createSignal(0);
@@ -524,7 +551,7 @@ export function Player(props: { media: Media }) {
   // ---------- filme / episódio ----------
 
   function saveProgress(force = false) {
-    if (m.kind === 'live' || !dur()) return;
+    if (m.kind === 'live' || !dur() || (resumeLost && pos() < KEEP_RESUME_MS)) return;
     const now = Date.now();
     if (!force && now - lastSave < SAVE_EVERY_MS) return;
     lastSave = now;
@@ -563,8 +590,10 @@ export function Player(props: { media: Media }) {
     clearTimeout(retryTimer);
     retryPending = false;
     setStatus('loading');
-    setPos(startSec * 1000);
+    startAt = startSec * 1000;
+    setPos(startAt);
     setDur(0);
+    setVideoStep(null);
     showOverlay();
     monitor.reset();
     // o prazo de abertura conta desde já: se o worker não responder, o vigia também age
@@ -575,7 +604,7 @@ export function Player(props: { media: Media }) {
       if (m.kind === 'movie') src = await soon(call('sources', 'movie', m.id, settings.streamFormat));
       else {
         const ep = episode();
-        if (!ep) return setStatus('error');
+        if (!ep) return void failVod();
         src = await soon(call('sources', 'episode', ep.id, settings.streamFormat, ep.ext, ep.url || ''));
       }
     } catch (e) {
@@ -584,23 +613,74 @@ export function Player(props: { media: Media }) {
       return retryVod();
     }
     if (disposed || seq !== openSeq) return;
-    if (!src[0]) return setStatus('error');
+    if (!src[0]) return void failVod();
     vodOpenedAt = Date.now();
     lastAdvanceAt = Date.now();
     resumeRef = null;
     audioChecked = false;
     clearTimeout(audioTimer);
-    player.open(src[0].url, startSec * 1000).catch(() => retryVod());
+    player.open(src[0].url, startAt).catch((e) => {
+      if (disposed || seq !== openSeq) return;
+      setLastError(String((e as Error).message || e));
+      retryVod();
+    });
   }
 
-  /** Primeira falha costuma ser o servidor "acordando": tenta de novo sozinho uma vez. */
-  function retryVod() {
+  /** O servidor entrega o arquivo? Fecha o player antes: a conta tem poucas conexões. */
+  async function probeVideo(): Promise<HealthStep | null> {
+    if (m.kind === 'live') return null;
+    player.stop();
+    await new Promise((r) => setTimeout(r, PROBE_AFTER_MS));
+    if (disposed) return null;
+    const ep = episode();
+    const step = await soon(m.kind === 'movie' ? call('videoHealth', 'movie', m.id) : call('videoHealth', 'episode', ep ? ep.id : '', ep ? ep.ext : '', (ep && ep.url) || '')).catch(() => null);
+    if (step) console.log('[player] arquivo no servidor: ' + step.state + ' (' + step.detail + ' ' + step.ms + ' ms)');
+    return step;
+  }
+
+  /** Desistiu do filme/episódio: mostra o erro e descobre se é o arquivo no servidor ou a TV. */
+  async function failVod(known: HealthStep | null = null) {
+    const seq = openSeq;
+    setReconnecting(null);
+    retryPending = false;
+    if (skippedResume !== null) {
+      // nem do começo abriu: o "tentar de novo" volta a pedir o ponto salvo
+      setPos(skippedResume);
+      skippedResume = null;
+    }
+    console.log('[player] desistiu do vídeo: ' + (lastError() || 'sem resposta'));
+    setVideoStep(known);
+    setStatus('error');
+    if (known) return;
+    const step = await probeVideo();
+    if (!disposed && seq === openSeq && status() === 'error') setVideoStep(step);
+  }
+
+  /** O player não respondeu no prazo. Se o servidor também não entrega o arquivo ao teste, não adianta girar de novo. */
+  async function vodTimedOut(again: boolean) {
+    const seq = openSeq;
+    setLastError('');
+    retryPending = true; // o vigia espera o teste
+    const step = await probeVideo();
+    if (disposed || seq !== openSeq) return;
+    retryPending = false;
+    if (again && !(step && step.state === 'fail')) retryVod(true);
+    else void failVod(step);
+  }
+
+  /** Primeira falha costuma ser o servidor "acordando": tenta de novo sozinho antes do erro. */
+  function retryVod(timedOut = false) {
     if (disposed) return;
     const d = reconnectDelay(RECONNECT_VOD_MS, vodRetries);
     if (d === null) {
-      setReconnecting(null);
-      retryPending = false;
-      setStatus('error');
+      if (shouldOpenFromStart({ startMs: startAt, played, timedOut, tried: skippedResume !== null })) {
+        // o arquivo pode abrir normalmente e só o salto até o ponto salvo falhar
+        console.warn('[player] não abriu em ' + Math.round(startAt / 1000) + ' s: abrindo do começo');
+        skippedResume = startAt;
+        void openVod(0);
+        return;
+      }
+      void failVod();
       return;
     }
     vodRetries++;
@@ -743,6 +823,7 @@ export function Player(props: { media: Media }) {
     setSeekTarget(null);
     setPaused(false);
     setPos(target);
+    resumeLost = false; // escolheu o ponto: volta a gravar
     setLanding(target);
     setStatus('loading');
     vodRetries = 0;
@@ -951,6 +1032,15 @@ export function Player(props: { media: Media }) {
           console.log('[player] vídeo tocando em ' + Math.round(ms / 1000) + ' s de ' + Math.round(player.duration() / 1000) + ' s');
           setStatus('playing');
           setLanding(null);
+          played = true;
+          const wanted = skippedResume !== null ? skippedResume : startAt;
+          if (resumeWasLost(wanted, ms)) {
+            resumeLost = true;
+            console.warn('[player] ponto perdido: pediu ' + Math.round(wanted / 1000) + ' s');
+            toast(t('player.resumeLost', { t: fmtClock(wanted / 1000) }), 6000);
+          }
+          skippedResume = null;
+          startAt = 0;
           vodRetries = 0;
           setReconnecting(null);
           showOverlay();
@@ -1000,13 +1090,10 @@ export function Player(props: { media: Media }) {
     watchdog = setInterval(() => {
       if (status() === 'error' || retryPending) return;
       if (m.kind !== 'live') {
-        // abrindo (início ou salto, que reabre no ponto): tenta de novo sozinho (até VOD_RETRIES), depois erro
-        const openVerdict = status() === 'loading' && vodOpenedAt ? vodOpenVerdict({ elapsedMs: Date.now() - vodOpenedAt, bufferMs, preparing: player.isPreparing(), retries: vodRetries, maxRetries: VOD_RETRIES }) : 'wait';
-        if (openVerdict === 'retry') retryVod();
-        else if (openVerdict === 'error') {
-          setReconnecting(null);
-          setStatus('error');
-        } else if (status() === 'buffering' && waitSec() > VOD_STALL_S + settings.buffer) retryVod(); // reconecta no ponto antes de desistir
+        // abrindo (início ou salto, que reabre no ponto): tenta de novo sozinho (VOD_TIMEOUT_RETRIES), depois erro
+        const openVerdict = status() === 'loading' && vodOpenedAt ? vodOpenVerdict({ elapsedMs: Date.now() - vodOpenedAt, bufferMs, preparing: player.isPreparing(), retries: vodRetries, maxRetries: VOD_TIMEOUT_RETRIES }) : 'wait';
+        if (openVerdict !== 'wait') void vodTimedOut(openVerdict === 'retry');
+        else if (status() === 'buffering' && waitSec() > VOD_STALL_S + settings.buffer) retryVod(); // reconecta no ponto antes de desistir
         else if (status() === 'playing' && !paused() && seekTarget() === null && lastAdvanceAt && Date.now() - lastAdvanceAt > SILENT_STALL_MS) {
           // diz que toca, mas o tempo não anda: mostra que está carregando (e o limite de 30 s vale)
           resumeRef = null;
@@ -1180,7 +1267,7 @@ export function Player(props: { media: Media }) {
   });
 
   return (
-    <div class="player">
+    <div class="player" classList={{ 'player--empty': !currentUrl() || status() === 'error' }}>
       <Show when={seekTarget() !== null}>
         <div class="player__center">
           <div class="player__seek stack g8">
@@ -1222,8 +1309,8 @@ export function Player(props: { media: Media }) {
             <Show when={offline()}>
               <span class="t-body player__diag">{t('player.offline')}</span>
             </Show>
-            <Show when={!offline() && errKind() !== 'unknown'}>
-              <span class="t-body player__diag">{t(('player.err.' + errKind()) as MessageKey)}</span>
+            <Show when={!offline() && reasonText()}>
+              <span class="t-body player__diag">{reasonText()}</span>
             </Show>
             <Show when={!offline() && m.kind === 'live' && (failStreak.get(channelId()) || 0) >= CHANNEL_DOWN_AFTER}>
               <span class="t-body player__diag">{t('player.channelDown')}</span>

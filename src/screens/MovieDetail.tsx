@@ -82,7 +82,8 @@ export function MovieDetail(props: { id: string }) {
   const handles: Record<string, ListHandle | undefined> = {};
   const offset = createMemo(() => {
     active();
-    return handles.similar && handles.similar.isActive() && handles.cast ? 300 : 0;
+    // o bastante para o nome embaixo da capa focada (até 2 linhas, ampliada) caber na tela
+    return handles.similar && handles.similar.isActive() ? (handles.cast ? 400 : 60) : 0;
   });
 
   return (

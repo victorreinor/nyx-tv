@@ -161,6 +161,9 @@ A maioria das versões **não** precisa de APK novo: o `release.yml` publica o c
 - `createMemo`/`createEffect` rodam na hora da criação: não use uma função `const` declarada depois deles. Leitura de relógio dentro de efeito que não deve repetir: use `untrack`.
 - O AVPlay confirma o `seekTo` antes de voltar a tocar. O "carregando" segue até o tempo avançar depois do salto.
 - Episódio grande pode levar mais de 9 s para abrir: VOD espera 25 s e tenta de novo 1× sozinho.
+- **Retomada na LG:** definir `currentTime` antes de o `<video>` carregar é a causa provável do "media error 4" ao continuar (visto em foto da TV e reproduzido só em simulação; falta medir na LG). O salto só é pedido com o vídeo andando (`resuming` em `engine.ts`). Nos três aparelhos: se nem repetindo abre no ponto, abre do começo com aviso e **não grava progresso no 1º minuto** (`resumeLost`), para não apagar o ponto salvo.
+- O mesmo erro de abertura chega por evento **e** pela promessa do `open`: só o primeiro conta (`failed` em `engine.ts`), senão uma falha gasta duas repetições.
+- Filme/episódio que não abre: o Player fecha o vídeo e testa o próprio arquivo (`videoHealth`) para dizer se é o servidor ou a TV. Abertura sem resposta em 90 s só repete se o servidor entregar o arquivo ao teste.
 - O Vite 8 embute o CSS no `app.js` (não existe `.css` separado no build). E escreve strings com crase (`` `1.3.0` ``), não aspas.
 - A versão baixada roda como script inline: `document.currentScript.src` é vazio, então URL relativa (fontes) resolve pelo `index.html`, que está no pacote. Por isso asset novo não chega pela atualização.
 - `tizen.systeminfo.getCapability('http://tizen.org/feature/web.service')` diz **falso** na UN50AU7700 e o serviço do preview funciona. Não use como bloqueio.

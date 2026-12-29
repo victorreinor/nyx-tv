@@ -25,11 +25,11 @@ import type {
 } from './types';
 import { UserStore } from './user';
 import { configureTmdb, pruneTmdb, tmdbEnabled, tmdbMovie, tmdbSeason, tmdbSeries } from './tmdb';
-import type { HealthReport, TmdbView } from './types';
+import type { HealthReport, HealthStep, TmdbView } from './types';
 import * as xc from './xtream';
 import { markAdultByContent } from './normalize';
 import { diffEpisodes, episodeRef, flatEpisodes } from './newEpisodes';
-import { runHealth } from './health';
+import { runHealth, streamCheck } from './health';
 
 const ctx = self as unknown as { postMessage(m: unknown): void; onmessage: ((e: MessageEvent) => void) | null };
 
@@ -315,6 +315,12 @@ const api = {
       }),
       movieUrls: movies.map((m) => m.url || xc.movieUrl(p, m.id, m.ext)),
     });
+  },
+
+  /** O servidor entrega este filme/episódio? Lê só o começo (gasta uma conexão: pare o player antes). */
+  async videoHealth(kind: 'movie' | 'episode', id: string, ext = '', url = ''): Promise<HealthStep | null> {
+    const src = api.sources(kind, id, 'ts', ext, url)[0];
+    return src ? streamCheck('movie', src.url, true) : null;
   },
 
   isSyncing(): boolean {

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { classifyError, CREDITS_MAX_MS, endVerdict, reconnectDelay, RECONNECT_LIVE_MS } from '../src/player/recovery';
+import { classifyError, CREDITS_MAX_MS, endVerdict, reconnectDelay, RECONNECT_LIVE_MS, resumeWasLost, shouldOpenFromStart } from '../src/player/recovery';
 
 const MIN = 60000;
 
@@ -38,5 +38,23 @@ describe('classifyError', () => {
     expect(classifyError('HTTP 403')).toBe('auth');
     expect(classifyError('')).toBe('unknown');
     expect(classifyError('algo novo')).toBe('unknown');
+  });
+});
+
+describe('retomada que não abre', () => {
+  const base = { startMs: 10 * MIN, played: false, timedOut: false, tried: false };
+  test('erro ao continuar: tenta do começo uma vez', () => {
+    expect(shouldOpenFromStart(base)).toBe(true);
+    expect(shouldOpenFromStart({ ...base, tried: true })).toBe(false);
+  });
+  test('já estava vendo: nunca joga para o começo', () => expect(shouldOpenFromStart({ ...base, played: true })).toBe(false));
+  test('sem resposta ou já era do começo: não adianta', () => {
+    expect(shouldOpenFromStart({ ...base, timedOut: true })).toBe(false);
+    expect(shouldOpenFromStart({ ...base, startMs: 0 })).toBe(false);
+  });
+  test('ponto perdido: tocou bem antes do pedido; quadro-chave um pouco antes não conta', () => {
+    expect(resumeWasLost(10 * MIN, 1000)).toBe(true);
+    expect(resumeWasLost(10 * MIN, 10 * MIN - 8000)).toBe(false);
+    expect(resumeWasLost(0, 1000)).toBe(false);
   });
 });

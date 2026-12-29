@@ -129,8 +129,8 @@ export function summarize(steps: HealthStep[], at: number, full: boolean): Healt
   return { at, full, state: main ? (main.state as 'fail' | 'warn') : 'ok', main, steps };
 }
 
-/** Canal: lê o começo do stream. HLS: segue a playlist até o primeiro segmento, que é onde o vídeo está. */
-async function streamCheck(id: HealthStepId, url: string, range: boolean): Promise<HealthStep> {
+/** Canal ou arquivo: lê o começo do stream. HLS: segue a playlist até o primeiro segmento, que é onde o vídeo está. */
+export async function streamCheck(id: HealthStepId, url: string, range: boolean): Promise<HealthStep> {
   let r = await probe(url, STREAM_TIMEOUT_MS, range ? 65536 : 16384, { range });
   let ms = r.ms;
   for (let hop = 0; hop < 3 && r.text.indexOf('#EXTM3U') !== -1 && !transportFail(id, r); hop++) {

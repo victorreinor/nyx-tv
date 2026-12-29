@@ -140,7 +140,8 @@ export function ShowDetail(props: { id: string }) {
   const handles: Record<string, ListHandle | undefined> = {};
   const offset = createMemo(() => {
     active();
-    if (handles.similar && handles.similar.isActive()) return handles.cast ? 640 : 340;
+    // o bastante para o nome embaixo da capa focada (até 2 linhas, ampliada) caber na tela
+    if (handles.similar && handles.similar.isActive()) return handles.cast ? 805 : 475;
     if (handles.cast && handles.cast.isActive()) return 340;
     return 0;
   });

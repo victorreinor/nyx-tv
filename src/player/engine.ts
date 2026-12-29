@@ -125,6 +125,45 @@ let opened = 0;
 let video: HTMLVideoElement | undefined;
 
 /**
+ * Abertura que já avisou falha. O mesmo erro chega por dois caminhos (evento de erro e promessa do
+ * `open`), e cada aviso gastava uma repetição automática: só o primeiro conta.
+ */
+let failed = 0;
+function reportError(msg: string) {
+  if (failed === opened) return;
+  failed = opened;
+  events.onError(msg);
+}
+
+/**
+ * <video>: ponto de retomada (ms) ainda não alcançado. O salto só é pedido com o vídeo já andando: na LG,
+ * continuar com o `currentTime` definido antes de carregar dava "media error 4" (saltar tocando funciona). Até chegar
+ * lá nada vai para a tela, senão o começo do vídeo seria gravado por cima do progresso salvo.
+ */
+let resumeTo = 0;
+let resumeAskedAt = 0;
+/** O salto pode cair um pouco antes do pedido (quadro-chave). */
+const RESUME_SLACK_MS = 30000;
+/** Salto pedido e o vídeo não chegou lá nesse tempo: segue de onde está (o Player avisa). */
+const RESUME_WAIT_MS = 10000;
+
+/** `true` enquanto o <video> ainda não chegou ao ponto de retomada. */
+function resuming(el: HTMLVideoElement): boolean {
+  if (!resumeTo) return false;
+  const ms = el.currentTime * 1000;
+  if (!resumeAskedAt) {
+    if (ms > 0) {
+      resumeAskedAt = Date.now();
+      el.currentTime = resumeTo / 1000;
+    }
+    return true;
+  }
+  if (ms < resumeTo - RESUME_SLACK_MS && Date.now() - resumeAskedAt < RESUME_WAIT_MS) return true;
+  resumeTo = 0;
+  return false;
+}
+
+/**
  * AVPlay abrindo (prepareAsync) ou saltando. stop/close no meio disso pode travar a TV de vez (o
  * sistema acaba fechando o app), então quem precisa fechar ou trocar de vídeo espera terminar.
  * Se o AVPlay não responder em BUSY_MAX_MS, segue mesmo assim para não ficar parado para sempre.
@@ -166,10 +205,10 @@ export function attachVideoElement(el: HTMLVideoElement | undefined) {
   clearInterval(videoPollTimer);
   if (!el) return;
   el.onwaiting = () => events.onBuffering();
-  el.onplaying = () => events.onPlaying();
-  el.ontimeupdate = () => events.onTime(el.currentTime * 1000);
+  el.onplaying = () => !resuming(el) && events.onPlaying();
+  el.ontimeupdate = () => !resuming(el) && events.onTime(el.currentTime * 1000);
   el.onended = () => events.onEnd();
-  el.onerror = () => events.onError(el.error ? `media error ${el.error.code}` : 'media error');
+  el.onerror = () => reportError(el.error ? `media error ${el.error.code}` : 'media error');
 
   // Algum navegador embutido de TV não dispara timeupdate/playing/waiting do <video> (visto na LG,
   // Chrome 120): o vídeo toca e o tempo anda, mas a UI nunca sai de "carregando" pois nenhum evento
@@ -178,7 +217,7 @@ export function attachVideoElement(el: HTMLVideoElement | undefined) {
   let lastAdvance = Date.now();
   let wasAdvancing = false;
   videoPollTimer = setInterval(() => {
-    if (el.paused) return;
+    if (el.paused || resuming(el)) return;
     const t = el.currentTime;
     if (t !== lastT) {
       lastT = t;
@@ -225,14 +264,21 @@ export const player = {
     subtitleOn = false;
     if (import.meta.env.VITE_REPORT_URL && testHooks.failOpens > 0) {
       testHooks.failOpens--;
+      failed = mine;
       return Promise.reject(new Error('PLAYER_ERROR_CONNECTION_FAILED (simulado)'));
     }
     const av = avplay();
     if (!av) {
       if (!video) return Promise.reject(new Error('sem player disponível'));
       video.src = import.meta.env.DEV ? '/__proxy?url=' + encodeURIComponent(url) : url;
-      if (startMs) video.currentTime = startMs / 1000;
-      return video.play();
+      resumeTo = startMs;
+      resumeAskedAt = 0;
+      return video.play().catch((e) => {
+        // trocar de vídeo interrompe o play() anterior (AbortError): não é falha deste
+        if (mine !== opened || failed === mine || (e && e.name === 'AbortError')) return;
+        failed = mine;
+        throw e;
+      });
     }
     return new Promise((resolve, reject) => {
       // outro vídeo ainda abrindo: troca só quando ele terminar (ou desiste, se já chegou outro pedido)
@@ -263,7 +309,14 @@ export const player = {
           onbufferingcomplete: () => mine === opened && events.onPlaying(),
           oncurrentplaytime: (ms: number) => mine === opened && events.onTime(ms),
           onstreamcompleted: () => mine === opened && events.onEnd(),
-          onerror: (e: unknown) => mine === opened && events.onError(String(e)),
+          onerror: (e: unknown) => {
+            if (mine !== opened) return;
+            // erro no meio de abrir ou saltar: a resposta do salto não vem mais (Fire TV), e a próxima
+            // abertura ficava 20 s esperando por ela
+            preparing = false;
+            end();
+            reportError(String(e));
+          },
           onevent: () => undefined,
           onsubtitlechange: (duration: number, text: string) => mine === opened && events.onSubtitle && events.onSubtitle(String(text || ''), Number(duration) || 0),
         });
@@ -316,20 +369,24 @@ export const player = {
           (e) => {
             if (mine === opened) preparing = false;
             end();
-            if (mine !== opened) resolve();
-            else reject(new Error(String(e)));
+            if (mine !== opened || failed === mine) return resolve();
+            failed = mine;
+            reject(new Error(String(e)));
           },
         );
       } catch (e) {
         if (mine === opened) preparing = false;
         end();
+        if (mine !== opened || failed === mine) return resolve();
+        failed = mine;
         reject(e instanceof Error ? e : new Error(String(e)));
       }
     }
   },
 
-  /** O AVPlay ainda está abrindo o vídeo (não é falha: pode demorar em 4K). */
+  /** O player ainda está abrindo o vídeo (não é falha: pode demorar em 4K). */
   isPreparing(): boolean {
+    if (video && !avplay()) return !video.error && video.readyState === 0 && video.networkState === 2; // baixando o cabeçalho
     return preparing;
   },
 
@@ -339,6 +396,7 @@ export const player = {
    */
   seek(ms: number): boolean {
     if (isWebOS && video) {
+      resumeTo = 0;
       video.currentTime = ms / 1000; // o <video> da LG salta sem reabrir o stream
       return true;
     }
@@ -372,6 +430,7 @@ export const player = {
   stop(defer = false) {
     const mine = ++opened;
     preparing = false;
+    resumeTo = 0;
     setCurrentUrl('');
     const av = avplay();
     if (av) {
