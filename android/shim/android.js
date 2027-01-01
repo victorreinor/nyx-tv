@@ -3,6 +3,19 @@
 (function () {
   var native = window.NyxAvplay;
   if (!native) return;
+  // TV box com Android 9 costuma ter a WebView 66, que não tem queueMicrotask (Chrome 71+):
+  // o app parava no primeiro uso e o spinner da abertura girava para sempre.
+  if (!window.queueMicrotask) {
+    window.queueMicrotask = function (fn) {
+      Promise.resolve()
+        .then(fn)
+        .catch(function (e) {
+          setTimeout(function () {
+            throw e;
+          });
+        });
+    };
+  }
   // A WebView da Amazon (v132, Fire OS 7) não inicia worker direto de file://: o pedido é abortado sem
   // erro e toda chamada de dados fica sem resposta. Criado de uma cópia em memória (blob:), funciona.
   window.NyxWorkerUrl = function (url) {
@@ -12,6 +25,25 @@
     xhr.send();
     return URL.createObjectURL(new Blob([xhr.responseText], { type: 'text/javascript' }));
   };
+
+  // Também é do Chrome 71: sem ela a tela de Ajustes quebra no "sincronizado há 2 h".
+  if (window.Intl && !window.Intl.RelativeTimeFormat) {
+    window.Intl.RelativeTimeFormat = function (locale) {
+      var lang = String(locale).slice(0, 2);
+      var words = {
+        pt: { now: 'agora', past: 'há {n}', future: 'em {n}', day: ['dia', 'dias'] },
+        es: { now: 'ahora', past: 'hace {n}', future: 'dentro de {n}', day: ['día', 'días'] },
+        en: { now: 'now', past: '{n} ago', future: 'in {n}', day: ['day', 'days'] },
+      };
+      var w = words[lang] || words.en;
+      this.format = function (value, unit) {
+        if (!value) return w.now;
+        var n = Math.abs(value);
+        var amount = n + ' ' + (unit === 'minute' ? 'min' : unit === 'hour' ? 'h' : w.day[n === 1 ? 0 : 1]);
+        return (value < 0 ? w.past : w.future).replace('{n}', amount);
+      };
+    };
+  }
 
   // O teclado do Fire TV fecha e deixa o campo selecionado, e o app ignora as setas enquanto há um
   // campo selecionado. Com o teclado aberto as setas não chegam aqui: se chegou uma, ele já fechou.
