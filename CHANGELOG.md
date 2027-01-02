@@ -4,6 +4,12 @@ Versões seguem [SemVer](https://semver.org/lang/pt-BR/): **correção** sobe o 
 **funcionalidade** sobe o do meio (1.1.0), **mudança grande** sobe o primeiro (2.0.0).
 Gerado por `bun run release patch|minor|major`.
 
+## [1.16.2] — 2027-01-02
+
+### Correções
+- busca com recentes em lista que expira, ▶ no 0 vai para Espaço e informações do canal que não sumiam
+- app abre em TV box com WebView 66 (Android 9)
+
 ## [1.16.1] — 2026-12-29
 
 ### Correções
