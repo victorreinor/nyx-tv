@@ -116,6 +116,11 @@
 .search__caret { width: 3px; height: 40px; background: var(--accent); animation: nyx-blink 1s steps(1) infinite; }
 @keyframes nyx-blink { 50% { opacity: 0; } }
 .search__recent { margin-top: 16px; }
+.search__list { height: 232px; overflow: hidden; }
+.recent { display: flex; align-items: center; height: 52px; padding: 0 16px; border-radius: 12px; border: var(--ring-w) solid transparent; color: var(--t2); }
+.recent + .recent { margin-top: 8px; }
+.recent__text { margin-left: 12px; min-width: 0; font-size: 21px; font-weight: 700; }
+.recent.is-focused { background: var(--s4); border-color: var(--ring); color: var(--t1); }
 .search__results { flex: 1 1 auto; min-width: 0; padding: 64px var(--safe-x) 0 64px; overflow: hidden; }
 .search__meta { margin-bottom: 24px; }
 .search__hint { margin-top: 80px; }

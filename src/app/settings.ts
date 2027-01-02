@@ -2,6 +2,7 @@
 import { createStore, unwrap } from 'solid-js/store';
 import type { Filters, PlaylistConfig, Quality } from '../data/types';
 import type { Aspect } from '../player/engine';
+import type { RecentSearch } from './recentSearches';
 
 export type QualityPref = 'auto' | Exclude<Quality, ''>;
 
@@ -33,7 +34,7 @@ export interface Settings {
   autoSubtitle: boolean;
   playlists: PlaylistConfig[];
   activePlaylist: string | null;
-  recentSearches: string[];
+  recentSearches: RecentSearch[];
   reminders: Reminder[];
   /** Chave v3 do TMDB (opcional). Sem chave ou desligado = só dados do provedor. */
   tmdbKey: string;

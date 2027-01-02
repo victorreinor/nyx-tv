@@ -242,6 +242,10 @@ export function Player(props: { media: Media }) {
     overlayTimer = setTimeout(() => !paused() && status() === 'playing' && seekTarget() === null && setOverlay(false), OVERLAY_MS);
   }
 
+  // o relógio acima só vale se o vídeo já estiver tocando quando vence: canal que demorou a abrir
+  // (ou travou nesse instante) ficava com as informações na tela para sempre. Voltou a tocar = conta de novo.
+  createEffect(on(status, (st) => st === 'playing' && overlay() && showOverlay(), { defer: true }));
+
   // ---------- ao vivo ----------
 
   async function openChannel(id: string) {

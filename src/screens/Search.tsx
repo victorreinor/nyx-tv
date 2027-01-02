@@ -3,9 +3,10 @@
 import { createEffect, createSignal, For, on, onCleanup, Show } from 'solid-js';
 import { latest } from '../data/client';
 import type { CardItem, SearchResult } from '../data/types';
-import { FocusZone, useList } from '../app/focus';
+import { FocusZone, focusZone, useList, useZone } from '../app/focus';
 import { t } from '../app/i18n';
 import { openItem } from '../app/play';
+import { addRecent, freshRecents } from '../app/recentSearches';
 import { setSetting, settings } from '../app/settings';
 import { PosterCard } from '../ui/cards';
 import { ChipRow } from '../ui/controls';
@@ -46,11 +47,9 @@ export function Search() {
     }),
   );
 
-  const remember = () => {
-    const v = q().trim();
-    if (!v) return;
-    setSetting('recentSearches', [v].concat(settings.recentSearches.filter((x) => x !== v)).slice(0, 8));
-  };
+  // tira as vencidas (e converte o formato antigo) ao abrir a tela
+  setSetting('recentSearches', freshRecents(settings.recentSearches, Date.now()));
+  const remember = () => setSetting('recentSearches', addRecent(settings.recentSearches, q(), Date.now()));
   const open = (it: CardItem) => {
     remember();
     openItem(it);
@@ -78,7 +77,7 @@ export function Search() {
 
   return (
     <FocusZone axis="row" class="search">
-      <aside class="search__panel stack g24">
+      <FocusZone axis="col" class="search__panel stack g24">
         <span class="t-micro c-3">{t('search.label')}</span>
         <div class="search__input row g16">
           <Icon name="search" size={30} color="var(--t2)" />
@@ -89,10 +88,10 @@ export function Search() {
         <Show when={!q() && settings.recentSearches.length}>
           <div class="stack g12 search__recent">
             <span class="t-micro c-3">{t('search.recent')}</span>
-            <ChipRow items={() => settings.recentSearches.map((s) => ({ id: s, label: s }))} selected={() => ''} onSelect={(s) => setQ(s)} />
+            <RecentList onSelect={setQ} />
           </div>
         </Show>
-      </aside>
+      </FocusZone>
 
       <main class="search__results" classList={{ 'is-searching': searching() }}>
         <Show when={searching() && !res()}>
@@ -123,6 +122,32 @@ export function Search() {
         </Show>
       </main>
     </FocusZone>
+  );
+}
+
+/** Buscas recentes em lista: ▲▼ percorrem e a área rola até o item. */
+function RecentList(props: { onSelect: (q: string) => void }) {
+  const zone = useZone();
+  const list = useList({
+    axis: 'col',
+    count: () => settings.recentSearches.length,
+    onSelect: (i) => {
+      props.onSelect(settings.recentSearches[i].q);
+      // a lista some com a busca preenchida: o foco volta para o teclado
+      focusZone(zone);
+    },
+  });
+  return (
+    <div class="search__list" ref={list.ref}>
+      <For each={settings.recentSearches}>
+        {(r, i) => (
+          <div class="recent" classList={{ 'is-focused': list.isFocused(i()) }} ref={(el) => createEffect(() => list.isFocused(i()) && el.scrollIntoView({ block: 'nearest' }))}>
+            <Icon name="search" size={20} color="var(--t3)" />
+            <span class="recent__text ellipsis">{r.q}</span>
+          </div>
+        )}
+      </For>
+    </div>
   );
 }
 
